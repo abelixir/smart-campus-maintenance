@@ -2,84 +2,83 @@ const Complaint = require('../models/Complaint');
 const Category = require('../models/Category');
 const Location = require('../models/Location');
 const User = require('../models/User');
-const { calculatePriorityScore } = require('../utils/priorityScore');
-const { generateRecommendations, comparePriorityAwareVsFCFS } = require('../utils/scheduler');
+const { calculatePriorityScore, getWaitingLevel } = require('../utils/priorityScore');
+const { isEligible, generateRecommendations, comparePriorityAwareVsFCFS } = require('../utils/scheduler');
 
-const normalizePriorityValue = (value, fieldName) => {
-  if (value === undefined || value === null || value === '') {
-    return 1;
-  }
+const CLOSED = ['Resolved', 'Closed', 'Rejected'];
 
-  const parsedValue = Number(value);
-
-  if (!Number.isFinite(parsedValue) || parsedValue < 1 || parsedValue > 5) {
-    throw new Error(`${fieldName} must be a number between 1 and 5`);
-  }
-
-  return parsedValue;
-};
-
-const normalizeEstimatedDuration = (value) => {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-
-  const parsedValue = Number(value);
-
-  if (!Number.isFinite(parsedValue) || parsedValue < 0) {
-    throw new Error('Estimated duration must be a non-negative number in minutes');
-  }
-
-  return parsedValue;
-};
-
-const populateComplaint = (query) => {
-  return query
+const populateComplaint = (query) =>
+  query
     .populate('category', 'name')
     .populate('location', 'name')
     .populate('reporter', 'name email role')
     .populate('assignedTo', 'name email role')
     .populate('statusHistory.changedBy', 'name email role');
+
+const refreshWaitingLevels = async () => {
+  const open = await Complaint.find({ status: { $nin: CLOSED } })
+    .select('severity safetyRisk affectedPeople waitingLevel createdAt')
+    .lean();
+
+  const updates = open
+    .map((c) => ({ ...c, level: getWaitingLevel(c.createdAt) }))
+    .filter((c) => c.level !== c.waitingLevel)
+    .map((c) => ({
+      updateOne: {
+        filter: { _id: c._id },
+        update: {
+          $set: {
+            waitingLevel: c.level,
+            priorityScore: calculatePriorityScore({ ...c, waitingLevel: c.level }),
+          },
+        },
+      },
+    }));
+
+  if (updates.length) await Complaint.bulkWrite(updates);
 };
 
-// @desc    Create new complaint
-// @route   POST /api/complaints
-// @access  Private (Reporter only)
+const getSchedulingData = async () => {
+  await refreshWaitingLevels();
+
+  const [complaints, users, active] = await Promise.all([
+    populateComplaint(
+      Complaint.find({
+        status: { $in: ['Submitted', 'Reviewed', 'Scheduled', 'Assigned'] },
+        assignedTo: null,
+      })
+    ),
+    User.find({ role: 'technician', isActive: true }).select('name skills isAvailable').lean(),
+    Complaint.find({ status: { $nin: CLOSED }, assignedTo: { $ne: null } })
+      .select('assignedTo estimatedDuration')
+      .lean(),
+  ]);
+
+  const technicians = users.map((user) => {
+    const mine = active.filter((c) => String(c.assignedTo) === String(user._id));
+
+    return {
+      ...user,
+      openJobs: mine.length,
+      workloadMinutes: mine.reduce((sum, c) => sum + (c.estimatedDuration || 60), 0),
+    };
+  });
+
+  return { complaints, technicians };
+};
+
 const createComplaint = async (req, res, next) => {
   try {
     const { title, description, category, location, priority } = req.body;
 
     if (!title || !description || !category || !location) {
-      return res.status(400).json({
-        message: 'Title, description, category and location are required',
-      });
+      return res.status(400).json({ message: 'Title, description, category and location are required' });
     }
 
-    // Force default priority values for reporters
-    const severity = 1;
-    const safetyRisk = 1;
-    const affectedPeople = 1;
-    const waitingLevel = 1;
-
-    const priorityScore = calculatePriorityScore({
-      severity,
-      safetyRisk,
-      affectedPeople,
-      waitingLevel,
-    });
-
-    let categoryDoc = await Category.findOne({ name: category });
-    if (!categoryDoc) {
-      categoryDoc = await Category.create({ name: category });
-    }
-
-    let locationDoc = await Location.findOne({ name: location });
-    if (!locationDoc) {
-      locationDoc = await Location.create({ name: location });
-    }
-
-    // Cloudinary returns the hosted image URL on req.file.path
-    const imageUrl = req.file?.path || req.file?.secure_url || '';
+    const categoryDoc =
+      (await Category.findOne({ name: category })) || (await Category.create({ name: category }));
+    const locationDoc =
+      (await Location.findOne({ name: location })) || (await Location.create({ name: location }));
 
     const complaint = await Complaint.create({
       title,
@@ -87,102 +86,61 @@ const createComplaint = async (req, res, next) => {
       category: categoryDoc._id,
       location: locationDoc._id,
       priority: priority || 'Medium',
-      severity,
-      safetyRisk,
-      affectedPeople,
-      waitingLevel,
-      priorityScore,
-      image: imageUrl,
+      image: req.file?.path || req.file?.secure_url || '',
       reporter: req.user._id,
-      status: 'Submitted',
-      statusHistory: [
-        {
-          status: 'Submitted',
-          changedBy: req.user._id,
-          note: 'Complaint submitted',
-        },
-      ],
+      statusHistory: [{ status: 'Submitted', changedBy: req.user._id, note: 'Complaint submitted' }],
     });
-
-    const populatedComplaint = await populateComplaint(Complaint.findById(complaint._id));
 
     res.status(201).json({
       message: 'Complaint submitted successfully',
-      complaint: populatedComplaint,
+      complaint: await populateComplaint(Complaint.findById(complaint._id)),
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Get my complaints (for reporter)
-// @route   GET /api/complaints/my
-// @access  Private
+const listComplaints = async (res, query) => {
+  await refreshWaitingLevels();
+  const complaints = await populateComplaint(Complaint.find(query).sort({ createdAt: -1 }));
+  res.status(200).json({ count: complaints.length, complaints });
+};
+
 const getMyComplaints = async (req, res, next) => {
   try {
-    const complaints = await populateComplaint(
-      Complaint.find({ reporter: req.user._id }).sort({ createdAt: -1 })
-    );
-
-    res.status(200).json({
-      count: complaints.length,
-      complaints,
-    });
+    await listComplaints(res, { reporter: req.user._id });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Get complaints based on role
-// @route   GET /api/complaints
-// @access  Private
 const getComplaints = async (req, res, next) => {
   try {
-    let query = {};
-
-    if (req.user.role === 'reporter') {
-      query.reporter = req.user._id;
-    }
-
-    if (req.user.role === 'technician') {
-      query.assignedTo = req.user._id;
-    }
-
-    const complaints = await populateComplaint(
-      Complaint.find(query).sort({ createdAt: -1 })
-    );
-
-    res.status(200).json({
-      count: complaints.length,
-      complaints,
-    });
+    const query = {};
+    if (req.user.role === 'reporter') query.reporter = req.user._id;
+    if (req.user.role === 'technician') query.assignedTo = req.user._id;
+    await listComplaints(res, query);
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Get single complaint by ID
-// @route   GET /api/complaints/:id
-// @access  Private
 const getComplaintById = async (req, res, next) => {
   try {
+    await refreshWaitingLevels();
     const complaint = await populateComplaint(Complaint.findById(req.params.id));
 
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
-    if (
-      req.user.role === 'reporter' &&
-      complaint.reporter?._id?.toString() !== req.user._id.toString()
-    ) {
+    const userId = String(req.user._id);
+
+    if (req.user.role === 'reporter' && String(complaint.reporter?._id) !== userId) {
       return res.status(403).json({ message: 'You are not authorized to view this complaint' });
     }
 
-    if (
-      req.user.role === 'technician' &&
-      complaint.assignedTo?._id?.toString() !== req.user._id.toString()
-    ) {
+    if (req.user.role === 'technician' && String(complaint.assignedTo?._id) !== userId) {
       return res.status(403).json({ message: 'You are not assigned to this complaint' });
     }
 
@@ -192,87 +150,42 @@ const getComplaintById = async (req, res, next) => {
   }
 };
 
-const getAllowedStatusTransitions = (role, currentStatus) => {
+const getAllowedTransitions = (role, status) => {
   if (role === 'technician') {
-    if (currentStatus === 'Assigned') return ['In Progress'];
-    if (currentStatus === 'In Progress') return ['Resolved'];
-    return [];
+    return { Assigned: ['In Progress'], 'In Progress': ['Resolved'] }[status] || [];
   }
 
-  if (currentStatus === 'Submitted') return ['Reviewed', 'Rejected'];
-  if (currentStatus === 'Reviewed') return ['Scheduled', 'Rejected'];
-  if (currentStatus === 'Scheduled') return ['Assigned', 'Rejected'];
-  if (currentStatus === 'Assigned') return ['In Progress', 'Rejected'];
-  if (currentStatus === 'In Progress') return ['Resolved', 'Rejected'];
-  if (currentStatus === 'Resolved') return ['Closed'];
-  return [];
+  return (
+    {
+      Submitted: ['Reviewed', 'Rejected'],
+      Reviewed: ['Scheduled', 'Rejected'],
+      Scheduled: ['Assigned', 'Rejected'],
+      Assigned: ['In Progress', 'Rejected'],
+      'In Progress': ['Resolved', 'Rejected'],
+      Resolved: ['Closed'],
+    }[status] || []
+  );
 };
 
-// @desc    Update complaint status
-// @route   PATCH /api/complaints/:id/status
-// @access  Private (technician, supervisor, admin)
 const updateComplaintStatus = async (req, res, next) => {
   try {
     const { status, note } = req.body;
-
-    if (!status) {
-      return res.status(400).json({ message: 'Status is required' });
-    }
-
-    const validStatuses = [
-      'Submitted',
-      'Reviewed',
-      'Scheduled',
-      'Assigned',
-      'In Progress',
-      'Resolved',
-      'Closed',
-      'Rejected',
-    ];
-
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ message: 'Invalid complaint status' });
-    }
-
     const complaint = await Complaint.findById(req.params.id);
+
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
-    if (
-      req.user.role === 'technician' &&
-      complaint.assignedTo?.toString() !== req.user._id.toString()
-    ) {
+    if (req.user.role === 'technician' && String(complaint.assignedTo) !== String(req.user._id)) {
       return res.status(403).json({ message: 'You can only update complaints assigned to you' });
     }
 
-    const allowedTransitions = getAllowedStatusTransitions(req.user.role, complaint.status);
-
-    if (
-      req.user.role === 'technician' &&
-      !allowedTransitions.includes(status)
-    ) {
-      return res.status(400).json({
-        message: `Invalid status transition from ${complaint.status} to ${status} for your role`,
-      });
+    if (!getAllowedTransitions(req.user.role, complaint.status).includes(status)) {
+      return res.status(400).json({ message: `Cannot change ${complaint.status} to ${status}` });
     }
 
-    if (
-      (req.user.role === 'supervisor' || req.user.role === 'admin') &&
-      !['Reviewed', 'Scheduled', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'Rejected'].includes(status)
-    ) {
-      return res.status(400).json({
-        message: `Invalid status transition from ${complaint.status} to ${status} for your role`,
-      });
-    }
-
-    if (
-      (req.user.role === 'supervisor' || req.user.role === 'admin') &&
-      !allowedTransitions.includes(status)
-    ) {
-      return res.status(400).json({
-        message: `Invalid status transition from ${complaint.status} to ${status} for your role`,
-      });
+    if (['Assigned', 'In Progress', 'Resolved'].includes(status) && !complaint.assignedTo) {
+      return res.status(400).json({ message: 'Assign a technician first' });
     }
 
     complaint.status = status;
@@ -281,213 +194,129 @@ const updateComplaintStatus = async (req, res, next) => {
       changedBy: req.user._id,
       note: note || `Status updated to ${status}`,
     });
-
-    if (status === 'Resolved' && complaint.assignedTo) {
-      const assignedTechnician = await User.findById(complaint.assignedTo);
-
-      if (assignedTechnician) {
-        assignedTechnician.currentWorkload = Math.max(
-          0,
-          Number(assignedTechnician.currentWorkload || 0) - 1
-        );
-        await assignedTechnician.save();
-      }
-    }
-
     await complaint.save();
-
-    const updatedComplaint = await populateComplaint(Complaint.findById(complaint._id));
 
     res.status(200).json({
       message: 'Complaint status updated successfully',
-      complaint: updatedComplaint,
+      complaint: await populateComplaint(Complaint.findById(complaint._id)),
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Assign complaint to technician
-// @route   PATCH /api/complaints/:id/assign
-// @access  Private (supervisor, admin)
 const assignComplaintToTechnician = async (req, res, next) => {
   try {
-    const { technicianId, note, isOverride, overrideReason } = req.body;
+    const { technicianId, note, isOverride } = req.body;
+    const reason = String(req.body.overrideReason || '').trim();
 
     if (!technicianId) {
       return res.status(400).json({ message: 'Technician ID is required' });
     }
 
-    if (isOverride && !overrideReason) {
-      return res.status(400).json({ message: 'Override reason is required when overriding recommendation' });
-    }
+    const complaint = await Complaint.findById(req.params.id).populate('category', 'name');
 
-    const complaint = await Complaint.findById(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
+    if (CLOSED.includes(complaint.status)) {
+      return res.status(400).json({ message: `Cannot assign a ${complaint.status} complaint` });
+    }
+
     const technician = await User.findById(technicianId);
-    if (!technician || technician.role !== 'technician') {
-      return res.status(400).json({ message: 'A valid technician is required' });
+
+    if (!technician || technician.role !== 'technician' || !technician.isActive) {
+      return res.status(400).json({ message: 'A valid active technician is required' });
+    }
+
+    const eligible = isEligible(complaint, technician);
+
+    if ((isOverride || !eligible) && !reason) {
+      return res.status(400).json({
+        message: eligible
+          ? 'Override reason is required'
+          : 'Technician is unavailable or lacks the skill. Give a reason to assign anyway.',
+      });
     }
 
     complaint.assignedTo = technician._id;
     complaint.status = 'Assigned';
-
-    const historyNote = isOverride
-      ? `Override: ${overrideReason}`
-      : note || `Assigned to ${technician.name}`;
-
     complaint.statusHistory.push({
       status: 'Assigned',
       changedBy: req.user._id,
-      note: historyNote,
+      note: reason ? `Override: ${reason}` : note || `Assigned to ${technician.name}`,
     });
-
     await complaint.save();
 
-    technician.currentWorkload = Number(technician.currentWorkload || 0) + 1;
-    await technician.save();
-
-    const updatedComplaint = await populateComplaint(Complaint.findById(complaint._id));
-
     res.status(200).json({
-      message: isOverride ? 'Complaint assigned with override' : 'Complaint assigned successfully',
-      complaint: updatedComplaint,
+      message: 'Complaint assigned successfully',
+      complaint: await populateComplaint(Complaint.findById(complaint._id)),
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Get technician recommendations for pending complaints
-// @route   GET /api/complaints/recommendations
-// @access  Private (supervisor, admin)
 const getRecommendations = async (req, res, next) => {
   try {
-    const pendingComplaints = await populateComplaint(
-      Complaint.find({ status: { $in: ['Submitted', 'Reviewed'] } }).sort({
-        priorityScore: -1,
-        createdAt: -1,
-      })
-    );
-
-    const technicians = await User.find({ role: 'technician', isActive: true }).select(
-      'name role skills isAvailable currentWorkload'
-    );
-
-    const recommendations = generateRecommendations({
-      complaints: pendingComplaints,
-      technicians,
-    });
-
-    res.status(200).json({
-      count: recommendations.length,
-      recommendations,
-    });
+    const recommendations = generateRecommendations(await getSchedulingData());
+    res.status(200).json({ count: recommendations.length, recommendations });
   } catch (error) {
     next(error);
   }
 };
 
-const getComplaintRecommendations = getRecommendations;
-
-// @desc    Get evaluation summary (Priority-Aware vs FCFS)
-// @route   GET /api/complaints/evaluation
-// @access  Private (supervisor, admin)
 const getEvaluationSummary = async (req, res, next) => {
   try {
-    const pendingComplaints = await populateComplaint(
-      Complaint.find({ status: { $in: ['Submitted', 'Reviewed'] } }).sort({
-        priorityScore: -1,
-        createdAt: -1,
-      })
-    );
-
-    const technicians = await User.find({ role: 'technician', isActive: true }).select(
-      'name role skills isAvailable currentWorkload'
-    );
-
-    const evaluation = comparePriorityAwareVsFCFS({
-      complaints: pendingComplaints,
-      technicians,
-    });
-
-    res.status(200).json(evaluation);
+    res.status(200).json(comparePriorityAwareVsFCFS(await getSchedulingData()));
   } catch (error) {
     next(error);
   }
 };
 
-// Alias so routes that import getEvaluation still work
-const getEvaluation = getEvaluationSummary;
-
-// @desc    Update priority assessment (supervisor)
-// @route   PATCH /api/complaints/:id/priority
-// @access  Private (supervisor, admin)
 const updateComplaintPriority = async (req, res, next) => {
   try {
-    const { severity, safetyRisk, affectedPeople, waitingLevel, estimatedDuration } = req.body;
-
     const complaint = await Complaint.findById(req.params.id);
+
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
-    const priorityFields = [
-      { key: 'severity', value: severity, label: 'Severity' },
-      { key: 'safetyRisk', value: safetyRisk, label: 'Safety risk' },
-      { key: 'affectedPeople', value: affectedPeople, label: 'Affected people' },
-      { key: 'waitingLevel', value: waitingLevel, label: 'Waiting level' },
-    ];
+    for (const key of ['severity', 'safetyRisk', 'affectedPeople']) {
+      if (req.body[key] === undefined) continue;
+      const value = Number(req.body[key]);
 
-    const hasPriorityUpdate = priorityFields.some((field) => field.value !== undefined);
+      if (!(value >= 1 && value <= 5)) {
+        return res.status(400).json({ message: `${key} must be between 1 and 5` });
+      }
 
-    if (!hasPriorityUpdate) {
-      return res.status(400).json({ message: 'Priority assessment values are required' });
+      complaint[key] = value;
     }
 
-    priorityFields.forEach((field) => {
-      if (field.value !== undefined) {
-        complaint[field.key] = normalizePriorityValue(field.value, field.label);
-      }
-    });
+    const { estimatedDuration } = req.body;
 
     if (estimatedDuration !== undefined) {
-      complaint.estimatedDuration = normalizeEstimatedDuration(estimatedDuration);
+      if (!(Number(estimatedDuration) >= 0)) {
+        return res.status(400).json({ message: 'Estimated duration must be 0 or more minutes' });
+      }
+
+      complaint.estimatedDuration = Number(estimatedDuration);
     }
 
-    complaint.priorityScore = calculatePriorityScore({
-      severity: complaint.severity,
-      safetyRisk: complaint.safetyRisk,
-      affectedPeople: complaint.affectedPeople,
-      waitingLevel: complaint.waitingLevel,
-    });
-
+    complaint.waitingLevel = getWaitingLevel(complaint.createdAt);
     complaint.statusHistory.push({
       status: complaint.status,
       changedBy: req.user._id,
       note: 'Supervisor updated priority assessment',
     });
-
     await complaint.save();
-
-    const updatedComplaint = await populateComplaint(Complaint.findById(complaint._id));
 
     res.status(200).json({
       message: 'Priority assessment updated successfully',
-      complaint: updatedComplaint,
+      complaint: await populateComplaint(Complaint.findById(complaint._id)),
     });
   } catch (error) {
-    if (error.message && error.message.includes('must be a number between 1 and 5')) {
-      return res.status(400).json({ message: error.message });
-    }
-
-    if (error.message && error.message.includes('Estimated duration')) {
-      return res.status(400).json({ message: error.message });
-    }
-
     next(error);
   }
 };
@@ -501,7 +330,7 @@ module.exports = {
   assignComplaintToTechnician,
   updateComplaintPriority,
   getRecommendations,
-  getComplaintRecommendations,
+  getComplaintRecommendations: getRecommendations,
   getEvaluationSummary,
-  getEvaluation, // alias
+  getEvaluation: getEvaluationSummary,
 };
