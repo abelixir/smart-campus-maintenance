@@ -14,33 +14,13 @@ const formatDate = (value) => {
   }).format(new Date(value));
 };
 
-const getStatusBadgeType = (status) => {
-  if (status === 'InProgress') return 'InProgress';
-  if (status === 'Submitted') return 'Submitted';
-  return status;
-};
-
-const getStatusLabel = (status) => {
-  if (status === 'InProgress') return 'In Progress';
-  return status;
-};
+const getStatusBadgeType = (status) => (status === 'In Progress' ? 'InProgress' : status);
 
 export default function MyComplaints() {
   const { user, token } = useAuth();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  if (user?.role !== 'reporter') {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-        <Card className="p-10 text-center">
-          <h1 className="text-2xl font-bold tracking-[-0.04em] text-slate-900">Access denied</h1>
-          <p className="mt-2 text-sm text-slate-600">This page is only available to reporters.</p>
-        </Card>
-      </div>
-    );
-  }
 
   useEffect(() => {
     const fetchComplaints = async () => {
@@ -68,10 +48,21 @@ export default function MyComplaints() {
       }
     };
 
-    if (token) {
+    if (token && user?.role === 'reporter') {
       fetchComplaints();
     }
-  }, [token]);
+  }, [token, user?.role]);
+
+  if (user?.role !== 'reporter') {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <Card className="p-10 text-center">
+          <h1 className="text-2xl font-bold tracking-[-0.04em] text-slate-900">Access denied</h1>
+          <p className="mt-2 text-sm text-slate-600">This page is only available to reporters.</p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
@@ -81,7 +72,10 @@ export default function MyComplaints() {
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">Your reports</p>
             <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-900">My complaints</h1>
           </div>
-          <Link to="/submit-complaint" className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]">
+          <Link
+            to="/submit-complaint"
+            className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]"
+          >
             Submit new report
           </Link>
         </div>
@@ -105,7 +99,10 @@ export default function MyComplaints() {
           </div>
           <h2 className="text-xl font-semibold text-slate-900">No complaints yet</h2>
           <p className="mt-2 text-sm text-slate-600">Your submitted reports will appear here once you file a new complaint.</p>
-          <Link to="/submit-complaint" className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]">
+          <Link
+            to="/submit-complaint"
+            className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]"
+          >
             Submit your first complaint
           </Link>
         </Card>
@@ -115,20 +112,35 @@ export default function MyComplaints() {
             const complaintId = complaint._id || complaint.id;
             const categoryName = complaint.category?.name || complaint.category || 'Uncategorized';
             const locationName = complaint.location?.name || complaint.location || 'Not specified';
-            const statusLabel = getStatusLabel(complaint.status);
-            const statusType = getStatusBadgeType(complaint.status);
 
             return (
               <Card key={complaintId} className="overflow-hidden p-0">
                 <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm font-semibold text-blue-600">{complaintId.slice ? complaintId.slice(-6).toUpperCase() : complaintId}</span>
-                      <StatusBadge label={statusLabel} type={statusType} />
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    {complaint.image && (
+                      <a href={complaint.image} target="_blank" rel="noreferrer" className="shrink-0">
+                        <img
+                          src={complaint.image}
+                          alt={complaint.title}
+                          className="h-24 w-36 rounded-xl border border-slate-200 object-cover"
+                        />
+                      </a>
+                    )}
+
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-sm font-semibold text-blue-600">
+                          {complaintId.slice(-6).toUpperCase()}
+                        </span>
+                        <StatusBadge label={complaint.status} type={getStatusBadgeType(complaint.status)} />
+                      </div>
+                      <Link
+                        to={`/complaint/${complaintId}`}
+                        className="text-xl font-semibold text-slate-900 transition hover:text-blue-600"
+                      >
+                        {complaint.title}
+                      </Link>
                     </div>
-                    <Link to={`/complaint/${complaintId}`} className="text-xl font-semibold text-slate-900 transition hover:text-blue-600">
-                      {complaint.title}
-                    </Link>
                   </div>
 
                   <div className="grid gap-2 text-sm text-slate-600 sm:grid-cols-3">
