@@ -1,5 +1,6 @@
 const express = require('express');
 const { protect, authorize } = require('../middleware/auth');
+const { upload } = require('../config/cloudinary');
 const {
   createComplaint,
   getMyComplaints,
@@ -18,7 +19,7 @@ const router = express.Router();
 
 router.use(protect);
 
-router.post('/', authorize('reporter'), createComplaint);
+router.post('/', authorize('reporter'), upload.single('image'), createComplaint);
 router.get('/my', authorize('reporter'), getMyComplaints);
 router.get('/', authorize('reporter', 'technician', 'supervisor', 'admin'), getComplaints);
 router.get('/recommendations', authorize('supervisor', 'admin'), getRecommendations);
@@ -28,6 +29,5 @@ router.patch('/:id/status', authorize('technician', 'supervisor', 'admin'), upda
 router.patch('/:id/assign', authorize('supervisor', 'admin'), assignComplaintToTechnician);
 router.patch('/:id/priority', authorize('supervisor', 'admin'), updateComplaintPriority);
 router.get('/:id', authorize('reporter', 'technician', 'supervisor', 'admin'), getComplaintById);
-
 
 module.exports = router;

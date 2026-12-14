@@ -157,7 +157,10 @@ export default function ComplaintDetails() {
           safetyRisk: Number(priorityForm.safetyRisk),
           affectedPeople: Number(priorityForm.affectedPeople),
           waitingLevel: Number(priorityForm.waitingLevel),
-          estimatedDuration: priorityForm.estimatedDuration === '' ? undefined : Number(priorityForm.estimatedDuration),
+          estimatedDuration:
+            priorityForm.estimatedDuration === ''
+              ? undefined
+              : Number(priorityForm.estimatedDuration),
         }),
       });
 
@@ -190,7 +193,9 @@ export default function ComplaintDetails() {
   if (error || !complaint) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-        <Card className="p-8 text-center text-sm text-red-700">{error || 'Complaint not found.'}</Card>
+        <Card className="p-8 text-center text-sm text-red-700">
+          {error || 'Complaint not found.'}
+        </Card>
       </div>
     );
   }
@@ -206,8 +211,12 @@ export default function ComplaintDetails() {
       <div className="mb-8 rounded-[30px] border border-slate-200 bg-white/80 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.04)] backdrop-blur-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">Complaint details</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-900">{complaint.title}</h1>
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">
+              Complaint details
+            </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-900">
+              {complaint.title}
+            </h1>
           </div>
           <Link
             to={user?.role === 'reporter' ? '/my-complaints' : '/dashboard'}
@@ -221,13 +230,29 @@ export default function ComplaintDetails() {
       <div className="grid gap-6 lg:grid-cols-[1.5fr_0.9fr]">
         <Card className="p-6">
           <div className="mb-6 flex flex-wrap items-center gap-3">
-            <span className="text-sm font-semibold text-blue-600">#{complaint._id?.slice(-6).toUpperCase() || id}</span>
-            <StatusBadge label={complaint.status === 'In Progress' ? 'In Progress' : complaint.status} type={normalizeStatus(complaint.status)} />
+            <span className="text-sm font-semibold text-blue-600">
+              #{complaint._id?.slice(-6).toUpperCase() || id}
+            </span>
+            <StatusBadge
+              label={complaint.status === 'In Progress' ? 'In Progress' : complaint.status}
+              type={normalizeStatus(complaint.status)}
+            />
           </div>
 
           <div className="space-y-4 text-sm leading-7 text-slate-600">
             <p>{complaint.description}</p>
           </div>
+
+          {/* Cloudinary image */}
+          {complaint.image && (
+            <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200">
+              <img
+                src={complaint.image}
+                alt={complaint.title}
+                className="h-64 w-full object-cover"
+              />
+            </div>
+          )}
 
           <div className="mt-8 space-y-4 border-t border-slate-200 pt-6">
             <h2 className="text-lg font-semibold text-slate-900">Status history</h2>
@@ -237,7 +262,9 @@ export default function ComplaintDetails() {
                 <div className="flex-1">
                   <p className="text-sm font-medium text-slate-800">{entry.status}</p>
                   <p className="mt-1 text-sm text-slate-600">{entry.note || 'Updated'}</p>
-                  <p className="mt-1 text-xs text-slate-500">{formatDate(entry.changedAt)} by {entry.changedBy?.name || 'System'}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {formatDate(entry.changedAt)} by {entry.changedBy?.name || 'System'}
+                  </p>
                 </div>
               </div>
             ))}
@@ -258,7 +285,9 @@ export default function ComplaintDetails() {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Priority score</dt>
-                <dd className="font-medium text-slate-700">{Number(complaint.priorityScore || 0).toFixed(2)}</dd>
+                <dd className="font-medium text-slate-700">
+                  {Number(complaint.priorityScore || 0).toFixed(2)}
+                </dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Submitted</dt>
@@ -279,7 +308,11 @@ export default function ComplaintDetails() {
             <h3 className="text-lg font-semibold text-slate-900">Assigned technician</h3>
             <div className="mt-4 rounded-2xl bg-blue-50 p-4">
               <p className="text-sm font-semibold text-blue-700">{assignedName}</p>
-              <p className="mt-1 text-sm text-blue-600">{complaint.assignedTo ? 'Technical support and facilities coordination' : 'No technician assigned yet'}</p>
+              <p className="mt-1 text-sm text-blue-600">
+                {complaint.assignedTo
+                  ? 'Technical support and facilities coordination'
+                  : 'No technician assigned yet'}
+              </p>
             </div>
           </Card>
 
@@ -315,7 +348,9 @@ export default function ComplaintDetails() {
                 </div>
 
                 <label className="block text-sm text-slate-600">
-                  <span className="mb-1.5 block font-medium text-slate-700">Estimated duration (minutes)</span>
+                  <span className="mb-1.5 block font-medium text-slate-700">
+                    Estimated duration (minutes)
+                  </span>
                   <input
                     type="number"
                     min="0"
@@ -332,12 +367,23 @@ export default function ComplaintDetails() {
                 </label>
 
                 <div className="rounded-2xl border border-blue-100 bg-blue-50 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700">Calculated priority score</p>
-                  <p className="mt-1 text-2xl font-bold text-blue-900">{computedPriorityScore.toFixed(2)}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700">
+                    Calculated priority score
+                  </p>
+                  <p className="mt-1 text-2xl font-bold text-blue-900">
+                    {computedPriorityScore.toFixed(2)}
+                  </p>
                 </div>
 
                 {priorityMessage && (
-                  <p className={`text-sm ${priorityMessage.includes('successfully') || priorityMessage.includes('reviewed') ? 'text-emerald-600' : 'text-red-600'}`}>
+                  <p
+                    className={`text-sm ${
+                      priorityMessage.includes('successfully') ||
+                      priorityMessage.includes('reviewed')
+                        ? 'text-emerald-600'
+                        : 'text-red-600'
+                    }`}
+                  >
                     {priorityMessage}
                   </p>
                 )}

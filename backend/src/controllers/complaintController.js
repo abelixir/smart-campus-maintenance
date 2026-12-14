@@ -47,7 +47,7 @@ const populateComplaint = (query) => {
 // @access  Private (Reporter only)
 const createComplaint = async (req, res, next) => {
   try {
-    const { title, description, category, location, priority, image } = req.body;
+    const { title, description, category, location, priority } = req.body;
 
     if (!title || !description || !category || !location) {
       return res.status(400).json({
@@ -55,7 +55,7 @@ const createComplaint = async (req, res, next) => {
       });
     }
 
-    // Force default priority values for reporters (they cannot set these)
+    // Force default priority values for reporters
     const severity = 1;
     const safetyRisk = 1;
     const affectedPeople = 1;
@@ -78,6 +78,9 @@ const createComplaint = async (req, res, next) => {
       locationDoc = await Location.create({ name: location });
     }
 
+    // Cloudinary returns the hosted image URL on req.file.path
+    const imageUrl = req.file?.path || req.file?.secure_url || '';
+
     const complaint = await Complaint.create({
       title,
       description,
@@ -89,7 +92,7 @@ const createComplaint = async (req, res, next) => {
       affectedPeople,
       waitingLevel,
       priorityScore,
-      image: image || '',
+      image: imageUrl,
       reporter: req.user._id,
       status: 'Submitted',
       statusHistory: [

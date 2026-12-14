@@ -16,7 +16,8 @@ export default function ComplaintForm() {
   const navigate = useNavigate();
   const { token } = useAuth();
   const [formData, setFormData] = useState(initialState);
-  const [imageName, setImageName] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
@@ -25,25 +26,53 @@ export default function ComplaintForm() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      setImageFile(null);
+      setImagePreview('');
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      setFeedback({ type: 'error', message: 'Please select a valid image file.' });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFeedback({ type: 'error', message: 'Image must be smaller than 5MB.' });
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setFeedback({ type: '', message: '' });
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setLoading(true);
     setFeedback({ type: '', message: '' });
 
     try {
+      const body = new FormData();
+      body.append('title', formData.title);
+      body.append('description', formData.description);
+      body.append('category', formData.category);
+      body.append('location', formData.location);
+      body.append('priority', formData.priority);
+
+      if (imageFile) {
+        body.append('image', imageFile);
+      }
+
       const response = await fetch('http://localhost:5000/api/complaints', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          title: formData.title,
-          description: formData.description,
-          category: formData.category,
-          location: formData.location,
-          priority: formData.priority,
-        }),
+        body,
       });
 
       const data = await response.json();
@@ -54,7 +83,8 @@ export default function ComplaintForm() {
 
       setFeedback({ type: 'success', message: 'Complaint submitted successfully.' });
       setFormData(initialState);
-      setImageName('');
+      setImageFile(null);
+      setImagePreview('');
 
       window.setTimeout(() => {
         navigate('/my-complaints');
@@ -70,7 +100,10 @@ export default function ComplaintForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 rounded-[28px] border border-slate-200 bg-white/85 p-6 shadow-[0_20px_50px_rgba(15,23,42,0.04)] backdrop-blur-sm sm:p-8">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 rounded-[28px] border border-slate-200 bg-white/85 p-6 shadow-[0_20px_50px_rgba(15,23,42,0.04)] backdrop-blur-sm sm:p-8"
+    >
       <div className="grid gap-6 md:grid-cols-2">
         <Input
           label="Complaint Title"
@@ -152,19 +185,25 @@ export default function ComplaintForm() {
 
       <div className="space-y-2">
         <label htmlFor="photo" className="block text-sm font-medium text-slate-700">
-          Photo Upload
+          Photo Upload (optional)
         </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600 transition hover:border-blue-300 hover:bg-blue-50">
-          <span className="truncate">{imageName || 'Upload a reference image'}</span>
+          <span className="truncate">{imageFile?.name || 'Upload a reference image'}</span>
           <span className="rounded-lg bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm">Browse</span>
           <input
             id="photo"
             type="file"
             accept="image/*"
             className="hidden"
-            onChange={(event) => setImageName(event.target.files?.[0]?.name || '')}
+            onChange={handleImageChange}
           />
         </label>
+
+        {imagePreview && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200">
+            <img src={imagePreview} alt="Selected complaint" className="h-48 w-full object-cover" />
+          </div>
+        )}
       </div>
 
       {feedback.message && (
