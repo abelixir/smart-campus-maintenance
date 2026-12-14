@@ -15,6 +15,15 @@ const statusHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const workNoteSchema = new mongoose.Schema(
+  {
+    text: { type: String, required: true, trim: true },
+    byName: String,
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const complaintSchema = new mongoose.Schema(
   {
     referenceNumber: { type: String, unique: true, sparse: true },
@@ -33,6 +42,8 @@ const complaintSchema = new mongoose.Schema(
     reporter: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     image: { type: String, default: '' },
+    completionImage: { type: String, default: '' },
+    workNotes: [workNoteSchema],
     statusHistory: [statusHistorySchema],
   },
   { timestamps: true }
