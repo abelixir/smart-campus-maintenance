@@ -4,165 +4,97 @@ import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
 
-const formatDate = (value) => {
-  if (!value) return 'N/A';
+const STATUSES = ['Submitted', 'Reviewed', 'Scheduled', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'Rejected'];
+const CATEGORIES = ['Electrical', 'Plumbing', 'HVAC', 'Security', 'Cleaning', 'Furniture', 'Other'];
+const field = 'rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700';
 
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(value));
-};
-
-const getStatusBadgeType = (status) => (status === 'In Progress' ? 'InProgress' : status);
+const getReference = (c) =>
+  c.referenceNumber || `CC-${new Date(c.createdAt).getFullYear()}-${c._id.slice(-8).toUpperCase()}`;
 
 export default function MyComplaints() {
-  const { user, token } = useAuth();
+  const { token } = useAuth();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [category, setCategory] = useState('');
 
   useEffect(() => {
-    const fetchComplaints = async () => {
-      setLoading(true);
-      setError('');
-
-      try {
-        const response = await fetch('http://localhost:5000/api/complaints/my', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
+    fetch('http://localhost:5000/api/complaints/my', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
         const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data?.message || 'Unable to load your complaints.');
-        }
-
+        if (!response.ok) throw new Error(data.message || 'Unable to load your complaints.');
         setComplaints(data.complaints || []);
-      } catch (err) {
-        setError(err.message || 'Something went wrong while loading your complaints.');
-      } finally {
-        setLoading(false);
-      }
-    };
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [token]);
 
-    if (token && user?.role === 'reporter') {
-      fetchComplaints();
-    }
-  }, [token, user?.role]);
-
-  if (user?.role !== 'reporter') {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-        <Card className="p-10 text-center">
-          <h1 className="text-2xl font-bold tracking-[-0.04em] text-slate-900">Access denied</h1>
-          <p className="mt-2 text-sm text-slate-600">This page is only available to reporters.</p>
-        </Card>
-      </div>
-    );
-  }
+  const term = search.trim().toLowerCase();
+  const visible = complaints.filter(
+    (c) =>
+      (!status || c.status === status) &&
+      (!category || c.category?.name === category) &&
+      `${c.title} ${getReference(c)} ${c.location?.name || ''}`.toLowerCase().includes(term)
+  );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8 rounded-[30px] border border-slate-200 bg-white/80 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.04)] backdrop-blur-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">Your reports</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-900">My complaints</h1>
-          </div>
-          <Link
-            to="/submit-complaint"
-            className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]"
-          >
-            Submit new report
-          </Link>
-        </div>
+    <div className="mx-auto max-w-6xl space-y-4 px-4 py-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold text-slate-900">My complaints</h1>
+        <Link to="/submit-complaint" className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white">
+          Submit new report
+        </Link>
       </div>
 
-      {loading ? (
-        <Card className="p-10 text-center text-sm text-slate-600">
-          <div className="mx-auto mb-4 h-10 w-10 animate-pulse rounded-full bg-blue-100" />
-          Loading your complaints...
-        </Card>
-      ) : error ? (
-        <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 shadow-sm">
-          {error}
-        </div>
-      ) : complaints.length === 0 ? (
-        <Card className="p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-8 w-8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h8M8 12h8M8 17h5M5 7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v9A2.5 2.5 0 0 1 16.5 19h-9A2.5 2.5 0 0 1 5 16.5v-9Z" />
-            </svg>
+      <div className="flex flex-wrap gap-3">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search title, reference or location"
+          className={`${field} min-w-60 flex-1`}
+        />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={field}>
+          <option value="">All statuses</option>
+          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+        </select>
+        <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
+          <option value="">All categories</option>
+          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </div>
+
+      {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {loading && <p className="text-sm text-slate-600">Loading your complaints...</p>}
+      {!loading && !error && !visible.length && <p className="text-sm text-slate-500">No complaints found.</p>}
+
+      {visible.map((c) => (
+        <Card key={c._id}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {c.image && (
+              <a href={c.image} target="_blank" rel="noreferrer" className="shrink-0">
+                <img src={c.image} alt={c.title} className="h-24 w-36 rounded-xl border border-slate-200 object-cover" />
+              </a>
+            )}
+            <div className="flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-sm font-semibold text-blue-600">{getReference(c)}</span>
+                <StatusBadge label={c.status} type={c.status === 'In Progress' ? 'InProgress' : c.status} />
+              </div>
+              <Link to={`/complaint/${c._id}`} className="block text-xl font-semibold text-slate-900 hover:text-blue-600">
+                {c.title}
+              </Link>
+              <p className="text-sm text-slate-500">
+                {c.category?.name || 'Uncategorized'} • {c.location?.name || 'Not specified'} •{' '}
+                {new Date(c.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              </p>
+            </div>
           </div>
-          <h2 className="text-xl font-semibold text-slate-900">No complaints yet</h2>
-          <p className="mt-2 text-sm text-slate-600">Your submitted reports will appear here once you file a new complaint.</p>
-          <Link
-            to="/submit-complaint"
-            className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,0.22)] transition hover:translate-y-[-1px]"
-          >
-            Submit your first complaint
-          </Link>
         </Card>
-      ) : (
-        <div className="space-y-4">
-          {complaints.map((complaint) => {
-            const complaintId = complaint._id || complaint.id;
-            const categoryName = complaint.category?.name || complaint.category || 'Uncategorized';
-            const locationName = complaint.location?.name || complaint.location || 'Not specified';
-
-            return (
-              <Card key={complaintId} className="overflow-hidden p-0">
-                <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                    {complaint.image && (
-                      <a href={complaint.image} target="_blank" rel="noreferrer" className="shrink-0">
-                        <img
-                          src={complaint.image}
-                          alt={complaint.title}
-                          className="h-24 w-36 rounded-xl border border-slate-200 object-cover"
-                        />
-                      </a>
-                    )}
-
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-sm font-semibold text-blue-600">
-                          {complaintId.slice(-6).toUpperCase()}
-                        </span>
-                        <StatusBadge label={complaint.status} type={getStatusBadgeType(complaint.status)} />
-                      </div>
-                      <Link
-                        to={`/complaint/${complaintId}`}
-                        className="text-xl font-semibold text-slate-900 transition hover:text-blue-600"
-                      >
-                        {complaint.title}
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-2 text-sm text-slate-600 sm:grid-cols-3">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Category</p>
-                      <p className="mt-1 font-medium text-slate-700">{categoryName}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Location</p>
-                      <p className="mt-1 font-medium text-slate-700">{locationName}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Submitted</p>
-                      <p className="mt-1 font-medium text-slate-700">{formatDate(complaint.createdAt)}</p>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -27,7 +27,7 @@ const buildSchedule = ({ complaints, technicians, method }) => {
     .map((complaint, index) => {
       const candidates = technicians.filter((t) => isEligible(complaint, t));
 
-      if (isPriority) {
+      if (method !== 'FCFS') {
         candidates.sort(
           (a, b) =>
             load.get(String(a._id)) - load.get(String(b._id)) ||
@@ -42,6 +42,7 @@ const buildSchedule = ({ complaints, technicians, method }) => {
         complaintTitle: complaint.title,
         priorityScore: complaint.priorityScore,
         estimatedDuration: getDuration(complaint),
+        ageMinutes: Math.max(0, (now - new Date(complaint.createdAt || now).getTime()) / 60000),
         method,
       };
 
@@ -97,10 +98,11 @@ const evaluate = (input, method) => {
 
   return {
     method,
-    averageWaitingTime: average(assigned.map((a) => a.startMinute)),
+    averageWaitingTime: average(assigned.map((a) => a.ageMinutes + a.startMinute)),
     criticalResponseTime: average(
-      assigned.filter((a) => a.priorityScore >= 4).map((a) => a.startMinute)
+      assigned.filter((a) => a.priorityScore >= 4).map((a) => a.ageMinutes + a.startMinute)
     ),
+    completionTime: Math.max(0, ...assigned.map((a) => a.startMinute + a.estimatedDuration)),
     workloadBalance: deviation([...load.values()].map((minutes) => minutes / 60)),
     assignmentSuitability: assigned.length ? 100 : 0,
     unassignedCount: assignments.length - assigned.length,
@@ -142,6 +144,7 @@ const comparePriorityAwareVsFCFS = (input) => {
 
 module.exports = {
   isEligible,
+  evaluate,
   generateRecommendations,
   generateFCFSRecommendations,
   comparePriorityAwareVsFCFS,
