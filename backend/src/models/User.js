@@ -1,8 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const technicianSkillOptions = ['Electrical', 'Plumbing', 'HVAC', 'Cleaning', 'Furniture', 'Security', 'Other'];
-
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -37,7 +35,6 @@ const userSchema = new mongoose.Schema(
     },
     skills: {
       type: [String],
-      enum: technicianSkillOptions,
       default: [],
     },
     isAvailable: {

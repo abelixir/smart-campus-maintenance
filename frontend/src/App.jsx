@@ -14,12 +14,13 @@ import MyComplaints from './pages/MyComplaints';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import Register from './pages/Register';
+import Setup from './pages/Setup';
 import SubmitComplaint from './pages/SubmitComplaint';
 
 const ALL_ROLES = ['reporter', 'technician', 'supervisor', 'admin'];
 
 function AppShell() {
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, token, user } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -75,7 +76,7 @@ function AppShell() {
       <Sidebar open={sidebarOpen} onToggle={setSidebarOpen} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur">
           <button
             type="button"
             onClick={() => setSidebarOpen((value) => !value)}
@@ -86,12 +87,18 @@ function AppShell() {
               <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <div className="ml-3 text-sm font-semibold text-slate-900 md:hidden">CampusCare</div>
+          <div className="text-sm font-semibold text-slate-900 md:hidden">CampusCare</div>
+
+          {user?.role === 'admin' && (
+            <Link to="/setup" className="ml-auto rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm">
+              Setup
+            </Link>
+          )}
 
           <Link
             to="/notifications"
             aria-label="Notifications"
-            className="relative ml-auto inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm"
+            className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm ${user?.role === 'admin' ? '' : 'ml-auto'}`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" />
@@ -113,6 +120,7 @@ function AppShell() {
             <Route path="/notifications" element={page(ALL_ROLES, <Notifications />)} />
             <Route path="/profile" element={page(ALL_ROLES, <Profile />)} />
             <Route path="/admin" element={page(['admin'], <Admin />)} />
+            <Route path="/setup" element={page(['admin'], <Setup />)} />
             <Route path="/evaluation" element={page(['supervisor', 'admin'], <Evaluation />)} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
