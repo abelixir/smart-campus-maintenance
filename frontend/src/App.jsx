@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import Footer from './components/layout/Footer';
 import Sidebar from './components/layout/Sidebar';
@@ -11,14 +11,37 @@ import Evaluation from './pages/Evaluation';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import MyComplaints from './pages/MyComplaints';
+import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import Register from './pages/Register';
 import SubmitComplaint from './pages/SubmitComplaint';
 
+const ALL_ROLES = ['reporter', 'technician', 'supervisor', 'admin'];
+
 function AppShell() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    const load = () =>
+      fetch('http://localhost:5000/api/notifications', { headers: { Authorization: `Bearer ${token}` } })
+        .then((response) => response.json())
+        .then((data) => setUnread(data.unread || 0))
+        .catch(() => {});
+
+    load();
+    const timer = setInterval(load, 30000);
+    window.addEventListener('notifications-read', load);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('notifications-read', load);
+    };
+  }, [isAuthenticated, token]);
 
   const isPublicRoute = ['/', '/login', '/register'].includes(location.pathname);
 
@@ -44,88 +67,53 @@ function AppShell() {
     );
   }
 
+  const page = (roles, element) => <ProtectedRoute allowedRoles={roles}>{element}</ProtectedRoute>;
+
   // Authenticated layout – fixed sidebar + scrollable content
   return (
     <div className="flex h-screen overflow-hidden bg-slate-100 text-slate-900">
-      {/* Fixed Sidebar */}
       <Sidebar open={sidebarOpen} onToggle={setSidebarOpen} />
 
-      {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Mobile top bar only */}
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur">
           <button
             type="button"
             onClick={() => setSidebarOpen((value) => !value)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm md:hidden"
             aria-label="Toggle sidebar"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
               <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <div className="ml-3 text-sm font-semibold text-slate-900">CampusCare</div>
+          <div className="ml-3 text-sm font-semibold text-slate-900 md:hidden">CampusCare</div>
+
+          <Link
+            to="/notifications"
+            aria-label="Notifications"
+            className="relative ml-auto inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" />
+            </svg>
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
         </header>
 
-        {/* Scrollable page content */}
         <main className="flex-1 overflow-y-auto">
           <Routes>
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['reporter', 'technician', 'supervisor', 'admin']}>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/submit-complaint"
-              element={
-                <ProtectedRoute allowedRoles={['reporter']}>
-                  <SubmitComplaint />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/my-complaints"
-              element={
-                <ProtectedRoute allowedRoles={['reporter']}>
-                  <MyComplaints />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/complaint/:id"
-              element={
-                <ProtectedRoute allowedRoles={['reporter', 'technician', 'supervisor', 'admin']}>
-                  <ComplaintDetails />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <ProtectedRoute allowedRoles={['reporter', 'technician', 'supervisor', 'admin']}>
-                  <Profile />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <Admin />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/evaluation"
-              element={
-                <ProtectedRoute allowedRoles={['supervisor', 'admin']}>
-                  <Evaluation />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/dashboard" element={page(ALL_ROLES, <Dashboard />)} />
+            <Route path="/submit-complaint" element={page(['reporter'], <SubmitComplaint />)} />
+            <Route path="/my-complaints" element={page(['reporter'], <MyComplaints />)} />
+            <Route path="/complaint/:id" element={page(ALL_ROLES, <ComplaintDetails />)} />
+            <Route path="/notifications" element={page(ALL_ROLES, <Notifications />)} />
+            <Route path="/profile" element={page(ALL_ROLES, <Profile />)} />
+            <Route path="/admin" element={page(['admin'], <Admin />)} />
+            <Route path="/evaluation" element={page(['supervisor', 'admin'], <Evaluation />)} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
         </main>

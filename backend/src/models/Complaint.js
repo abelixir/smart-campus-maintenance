@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { calculatePriorityScore } = require('../utils/priorityScore');
+const { notify, notifyRoles } = require('../utils/notify');
 
 const STATUSES = ['Submitted', 'Reviewed', 'Scheduled', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'Rejected'];
 
@@ -56,6 +57,34 @@ complaintSchema.pre('validate', function () {
   }
 
   this.priorityScore = calculatePriorityScore(this);
+});
+
+complaintSchema.pre('save', function () {
+  this.$locals.wasNew = this.isNew;
+  this.$locals.statusChanged = this.isModified('status');
+  this.$locals.assignedChanged = this.isModified('assignedTo');
+});
+
+complaintSchema.post('save', async function (doc) {
+  try {
+    const { wasNew, statusChanged, assignedChanged } = doc.$locals;
+    const ref = doc.referenceNumber;
+
+    if (wasNew) {
+      await notifyRoles(['supervisor', 'admin'], `New complaint ${ref}: ${doc.title}`, doc._id);
+      return;
+    }
+
+    if (statusChanged) {
+      await notify([doc.reporter], `${ref} is now ${doc.status}`, doc._id);
+    }
+
+    if (assignedChanged && doc.assignedTo) {
+      await notify([doc.assignedTo], `New task assigned: ${ref} ${doc.title}`, doc._id);
+    }
+  } catch (error) {
+    console.error('Notification error:', error.message);
+  }
 });
 
 module.exports = mongoose.model('Complaint', complaintSchema);
