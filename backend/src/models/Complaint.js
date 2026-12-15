@@ -50,6 +50,12 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+complaintSchema.index({ status: 1, priorityScore: -1, createdAt: 1 });
+complaintSchema.index({ reporter: 1, createdAt: -1 });
+complaintSchema.index({ assignedTo: 1, status: 1 });
+complaintSchema.index({ category: 1 });
+complaintSchema.index({ location: 1 });
+
 complaintSchema.pre('validate', function () {
   if (!this.referenceNumber) {
     const year = (this.createdAt || new Date()).getFullYear();
