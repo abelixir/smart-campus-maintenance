@@ -152,7 +152,7 @@ export default function Dashboard() {
     }
   };
 
-  const assignComplaint = async (complaintId, technicianId, isOverride = false) => {
+  const assignComplaint = async (complaintId, technicianId, isOverride = false, reason = '') => {
     try {
       const response = await fetch(`http://localhost:5000/api/complaints/${complaintId}/assign`, {
         method: 'PATCH',
@@ -164,7 +164,7 @@ export default function Dashboard() {
           technicianId,
           note: isOverride ? 'Manual override assignment' : 'Assigned from recommendation',
           isOverride,
-          overrideReason: isOverride ? 'Supervisor selected a different technician' : undefined,
+          overrideReason: isOverride ? reason : undefined,
         }),
       });
       const data = await response.json();
@@ -554,8 +554,13 @@ export default function Dashboard() {
                       <select
                         defaultValue=""
                         onChange={(e) => {
-                          if (e.target.value) {
-                            assignComplaint(item.complaintId, e.target.value, true);
+                          const technicianId = e.target.value;
+                          e.target.value = '';
+                          if (!technicianId) return;
+
+                          const reason = window.prompt('Reason for overriding the recommendation (required):');
+                          if (reason && reason.trim()) {
+                            assignComplaint(item.complaintId, technicianId, true, reason.trim());
                           }
                         }}
                         className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm transition focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100"
