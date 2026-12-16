@@ -10,6 +10,15 @@ const TYPES = {
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const getOptions = async (req, res, next) => {
+  try {
+    const [categories, locations] = await Promise.all([Category.find().sort('name'), Location.find().sort('name')]);
+    res.status(200).json({ categories: categories.map((c) => c.name), locations: locations.map((l) => l.name) });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getSetup = async (req, res, next) => {
   try {
     const [categories, locations, technicians] = await Promise.all([
@@ -68,6 +77,10 @@ const updateTechnician = async (req, res, next) => {
 
     const { skills, isAvailable } = req.body;
 
+    if (skills !== undefined && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only an admin can change technician skills' });
+    }
+
     if (skills !== undefined) {
       if (!Array.isArray(skills)) return res.status(400).json({ message: 'Skills must be a list' });
 
@@ -84,4 +97,4 @@ const updateTechnician = async (req, res, next) => {
   }
 };
 
-module.exports = { getSetup, addItem, deleteItem, updateTechnician };
+module.exports = { getOptions, getSetup, addItem, deleteItem, updateTechnician };

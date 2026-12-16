@@ -13,7 +13,7 @@ router.patch('/users/:id/role', authorize('admin'), updateUserRole);
 router.delete('/users/:id', authorize('admin'), deleteUser);
 
 router.get('/setup', authorize('admin'), getSetup);
-router.patch('/setup/technicians/:id', authorize('admin'), updateTechnician);
+router.patch('/setup/technicians/:id', authorize('admin', 'supervisor'), updateTechnician);
 router.post('/setup/:type', authorize('admin'), addItem);
 router.delete('/setup/:type/:id', authorize('admin'), deleteItem);
 

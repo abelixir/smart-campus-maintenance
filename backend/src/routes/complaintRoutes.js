@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { upload } = require('../config/cloudinary');
 const { addWorkUpdate } = require('../controllers/workController');
+const { getOptions } = require('../controllers/setupController');
 const {
   createComplaint,
   getMyComplaints,
@@ -41,6 +42,7 @@ router.post(
 );
 
 router.get('/', everyone, getComplaints);
+router.get('/options', authorize('reporter', 'supervisor', 'admin'), getOptions);
 router.get('/my', authorize('reporter'), getMyComplaints);
 router.get('/recommendations', staff, getRecommendations);
 router.post('/generate-schedule', staff, getRecommendations);
