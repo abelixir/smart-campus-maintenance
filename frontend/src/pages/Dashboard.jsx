@@ -16,6 +16,13 @@ const statusOptions = [
   'Rejected',
 ];
 
+const EVAL_ROWS = [
+  ['Average waiting time', 'averageWaitingTime', (v) => `${(v / 60).toFixed(1)} h`],
+  ['Critical request response', 'criticalResponseTime', (v) => `${(v / 60).toFixed(1)} h`],
+  ['Completion time', 'completionTime', (v) => `${(v / 60).toFixed(1)} h`],
+  ['Workload spread (σ hours)', 'workloadBalance', (v) => v],
+];
+
 const getStatusBadgeType = (status) => {
   if (status === 'In Progress') return 'InProgress';
   return status;
@@ -58,6 +65,9 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [technicianFilter, setTechnicianFilter] = useState('open');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
 
   const role = user?.role || 'reporter';
   const currentUserId = String(user?.id || user?._id || '');
@@ -183,6 +193,34 @@ export default function Dashboard() {
     await assignComplaint(recommendation.complaintId, recommendation.recommendedTechnicianId, false);
   };
 
+  const toggleAvailability = async (technicianId, isAvailable) => {
+    try {
+      const response = await fetch(`http://localhost:5000/api/admin/setup/technicians/${technicianId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ isAvailable }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'Unable to update availability.');
+      setActionMessage(isAvailable ? 'Technician marked available' : 'Technician marked unavailable');
+      await reloadData();
+    } catch (err) {
+      setError(err.message || 'Failed to update availability.');
+    }
+  };
+
+  const term = search.trim().toLowerCase();
+  const matchesSearch = (item) =>
+    !term ||
+    [item.title, item.referenceNumber, item.category?.name, item.location?.name, item.reporter?.name]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(term);
+
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -212,7 +250,7 @@ export default function Dashboard() {
     (item) => !['Resolved', 'Closed'].includes(item.status)
   );
 
-  const technicianVisibleComplaints = assignedComplaints.filter((item) => {
+  const technicianVisibleComplaints = assignedComplaints.filter(matchesSearch).filter((item) => {
     if (technicianFilter === 'open') return ['Assigned', 'In Progress'].includes(item.status);
     if (technicianFilter === 'resolved') return ['Resolved', 'Closed'].includes(item.status);
     return true;
@@ -224,6 +262,14 @@ export default function Dashboard() {
 
   const needsReview = complaints.filter((item) =>
     ['Submitted', 'Reviewed'].includes(item.status)
+  );
+
+  const categoryNames = [...new Set(complaints.map((c) => c.category?.name).filter(Boolean))].sort();
+  const filteredComplaints = complaints.filter(
+    (item) =>
+      matchesSearch(item) &&
+      (!statusFilter || item.status === statusFilter) &&
+      (!categoryFilter || item.category?.name === categoryFilter)
   );
 
   const reporterSummaryCards = [
@@ -372,6 +418,12 @@ export default function Dashboard() {
             <div className="border-b border-slate-200 px-5 py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="text-lg font-semibold text-slate-900">My Tasks</h2>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search tasks"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:ml-auto"
+                />
                 <div className="inline-flex rounded-full bg-slate-100 p-1">
                   {['open', 'resolved', 'all'].map((filter) => (
                     <button
@@ -588,40 +640,107 @@ export default function Dashboard() {
             </div>
           </Card>
 
-          {evaluation && (
+          <Card className="mb-8 overflow-hidden p-0">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h2 className="text-lg font-semibold text-slate-900">Technician availability</h2>
+              <p className="mt-1 text-xs text-slate-500">Unavailable technicians are skipped by the recommendations.</p>
+            </div>
+            <div className="divide-y divide-slate-200">
+              {users.length === 0 ? (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">No technicians yet.</div>
+              ) : (
+                users.map((tech) => (
+                  <div key={tech._id} className="flex items-center justify-between gap-3 px-5 py-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{tech.name}</p>
+                      <p className="text-xs text-slate-500">{tech.skills?.length ? tech.skills.join(', ') : 'No skills set'}</p>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={tech.isAvailable !== false}
+                        onChange={(e) => toggleAvailability(tech._id, e.target.checked)}
+                      />
+                      Available
+                    </label>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+
+          {evaluation?.priorityAware && (
             <Card className="mb-8 overflow-hidden p-0">
-              <div className="border-b border-slate-200 px-5 py-4">
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h2 className="text-lg font-semibold text-slate-900">Priority-aware vs FCFS</h2>
+                <Link to="/evaluation" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                  Full evaluation
+                </Link>
               </div>
-              <div className="grid gap-4 p-5 md:grid-cols-3">
-                <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">Priority-aware</p>
-                  <p className="mt-3 text-2xl font-bold text-slate-900">
-                    {evaluation?.priorityAware?.assignments?.length || evaluation?.priorityAware?.length || 0}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-700">FCFS</p>
-                  <p className="mt-3 text-2xl font-bold text-slate-900">
-                    {evaluation?.fcfs?.assignments?.length || evaluation?.fcfs?.length || 0}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">Pending</p>
-                  <p className="mt-3 text-2xl font-bold text-slate-900">
-                    {evaluation?.totalPending || needsReview.length}
-                  </p>
-                </div>
+              <div className="overflow-x-auto p-5">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-slate-500">
+                      <th className="py-2">Metric</th>
+                      <th>Priority-aware</th>
+                      <th>FCFS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {EVAL_ROWS.map(([label, key, format]) => (
+                      <tr key={key}>
+                        <td className="py-2 text-slate-600">{label}</td>
+                        <td className="font-semibold text-slate-900">{format(evaluation.priorityAware[key] || 0)}</td>
+                        <td className="font-semibold text-slate-900">{format(evaluation.fcfs?.[key] || 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </Card>
           )}
 
           <Card className="overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
-              <h2 className="text-lg font-semibold text-slate-900">All complaints</h2>
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-lg font-semibold text-slate-900">All complaints</h2>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search title, reference, location, reporter"
+                  className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                >
+                  <option value="">All statuses</option>
+                  {statusOptions.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                >
+                  <option value="">All categories</option>
+                  {categoryNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="divide-y divide-slate-200">
-              {complaints.map((complaint) => (
+              {filteredComplaints.length === 0 && (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">No complaints match your filters.</div>
+              )}
+              {filteredComplaints.map((complaint) => (
                 <div
                   key={complaint._id}
                   className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"

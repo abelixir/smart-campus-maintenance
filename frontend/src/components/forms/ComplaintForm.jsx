@@ -1,25 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 
-const initialState = {
-  title: '',
-  description: '',
-  category: 'Electrical',
-  location: '',
-  priority: 'Medium',
-};
+const DEFAULT_CATEGORIES = ['Electrical', 'Plumbing', 'HVAC', 'Security', 'Cleaning', 'Furniture'];
+const fieldClass =
+  'w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.75 text-sm text-slate-800 shadow-sm transition focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100';
 
 export default function ComplaintForm() {
   const navigate = useNavigate();
   const { token } = useAuth();
-  const [formData, setFormData] = useState(initialState);
+  const [formData, setFormData] = useState({ title: '', description: '', category: '', location: '', priority: 'Medium' });
+  const [options, setOptions] = useState({ categories: DEFAULT_CATEGORIES, locations: [] });
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
+
+  useEffect(() => {
+    fetch('http://localhost:5000/api/complaints/options', { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.json())
+      .then((data) => {
+        const categories = data.categories?.length ? data.categories : DEFAULT_CATEGORIES;
+        setOptions({ categories, locations: data.locations || [] });
+        setFormData((prev) => ({ ...prev, category: prev.category || categories[0] }));
+      })
+      .catch(() => setFormData((prev) => ({ ...prev, category: prev.category || DEFAULT_CATEGORIES[0] })));
+  }, [token]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -57,21 +65,12 @@ export default function ComplaintForm() {
 
     try {
       const body = new FormData();
-      body.append('title', formData.title);
-      body.append('description', formData.description);
-      body.append('category', formData.category);
-      body.append('location', formData.location);
-      body.append('priority', formData.priority);
-
-      if (imageFile) {
-        body.append('image', imageFile);
-      }
+      Object.entries(formData).forEach(([key, value]) => body.append(key, value));
+      if (imageFile) body.append('image', imageFile);
 
       const response = await fetch('http://localhost:5000/api/complaints', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
         body,
       });
 
@@ -82,7 +81,7 @@ export default function ComplaintForm() {
       }
 
       setFeedback({ type: 'success', message: 'Complaint submitted successfully.' });
-      setFormData(initialState);
+      setFormData({ title: '', description: '', category: options.categories[0] || '', location: '', priority: 'Medium' });
       setImageFile(null);
       setImagePreview('');
 
@@ -119,20 +118,10 @@ export default function ComplaintForm() {
           <label htmlFor="category" className="block text-sm font-medium text-slate-700">
             Category
           </label>
-          <select
-            id="category"
-            name="category"
-            value={formData.category}
-            onChange={handleChange}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.75 text-sm text-slate-800 shadow-sm transition focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
-          >
-            <option>Electrical</option>
-            <option>Plumbing</option>
-            <option>HVAC</option>
-            <option>Security</option>
-            <option>Cleaning</option>
-            <option>Furniture</option>
-            <option>Other</option>
+          <select id="category" name="category" value={formData.category} onChange={handleChange} className={fieldClass}>
+            {options.categories.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -148,33 +137,38 @@ export default function ComplaintForm() {
           value={formData.description}
           onChange={handleChange}
           placeholder="Provide detailed information about the issue, impact, and any relevant observations."
-          className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.75 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm transition focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+          className={`${fieldClass} placeholder:text-slate-400`}
           required
         />
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Input
-          label="Location / Building"
-          id="location"
-          name="location"
-          placeholder="e.g. Engineering Block A, Floor 2"
-          value={formData.location}
-          onChange={handleChange}
-          required
-        />
+        <div className="space-y-2">
+          <label htmlFor="location" className="block text-sm font-medium text-slate-700">
+            Location / Building
+          </label>
+          <input
+            id="location"
+            name="location"
+            list="location-options"
+            value={formData.location}
+            onChange={handleChange}
+            placeholder="Pick a location or type your own"
+            className={`${fieldClass} placeholder:text-slate-400`}
+            required
+          />
+          <datalist id="location-options">
+            {options.locations.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </div>
 
         <div className="space-y-2">
           <label htmlFor="priority" className="block text-sm font-medium text-slate-700">
             Priority
           </label>
-          <select
-            id="priority"
-            name="priority"
-            value={formData.priority}
-            onChange={handleChange}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.75 text-sm text-slate-800 shadow-sm transition focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
-          >
+          <select id="priority" name="priority" value={formData.priority} onChange={handleChange} className={fieldClass}>
             <option>Low</option>
             <option>Medium</option>
             <option>High</option>
@@ -190,13 +184,7 @@ export default function ComplaintForm() {
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600 transition hover:border-blue-300 hover:bg-blue-50">
           <span className="truncate">{imageFile?.name || 'Upload a reference image'}</span>
           <span className="rounded-lg bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm">Browse</span>
-          <input
-            id="photo"
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleImageChange}
-          />
+          <input id="photo" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
         </label>
 
         {imagePreview && (
@@ -218,10 +206,7 @@ export default function ComplaintForm() {
         </div>
       )}
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button type="button" variant="secondary" className="sm:min-w-32">
-          Save Draft
-        </Button>
+      <div className="flex justify-end">
         <Button type="submit" className="sm:min-w-40" disabled={loading}>
           {loading ? 'Submitting...' : 'Submit Complaint'}
         </Button>
