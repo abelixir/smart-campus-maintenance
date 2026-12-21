@@ -37,22 +37,10 @@ const getTechnicianAction = (status) => {
   if (status === 'Assigned') {
     return { label: 'Start Work', nextStatus: 'In Progress' };
   }
-
   if (status === 'In Progress') {
     return { label: 'Mark as Resolved', nextStatus: 'Resolved' };
   }
-
   return null;
-};
-
-const getSupervisorNextStatuses = (status) => {
-  if (status === 'Submitted') return ['Reviewed', 'Rejected'];
-  if (status === 'Reviewed') return ['Scheduled', 'Rejected'];
-  if (status === 'Scheduled') return ['Assigned', 'Rejected'];
-  if (status === 'Assigned') return ['In Progress', 'Rejected'];
-  if (status === 'In Progress') return ['Resolved', 'Rejected'];
-  if (status === 'Resolved') return ['Closed'];
-  return [];
 };
 
 export default function Dashboard() {
@@ -237,7 +225,6 @@ export default function Dashboard() {
     return reporterId === currentUserId;
   });
 
-  // Backend already filters assigned complaints for technicians
   const assignedComplaints =
     role === 'technician'
       ? complaints
@@ -308,6 +295,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      {/* Header */}
       <div className="mb-8 rounded-[30px] border border-slate-200 bg-white/80 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.04)] backdrop-blur-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -338,7 +326,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Reporter */}
+      {/* ==================== REPORTER ==================== */}
       {role === 'reporter' && (
         <>
           <div className="grid gap-5 md:grid-cols-3">
@@ -346,8 +334,12 @@ export default function Dashboard() {
               <Card key={card.label} className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{card.label}</p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">{card.value}</div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      {card.label}
+                    </p>
+                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                      {card.value}
+                    </div>
                   </div>
                   <div className={`flex h-11 w-11 items-center justify-center rounded-2xl text-lg ${card.tint}`}>
                     {card.icon}
@@ -359,18 +351,18 @@ export default function Dashboard() {
 
           <Card className="mt-8 overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
-              <h2 className="text-lg font-semibold text-slate-900">Recent complaints</h2>
+              <h2 className="text-lg font-semibold text-slate-900">Your complaints</h2>
             </div>
             <div className="divide-y divide-slate-200">
               {reporterComplaints.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-slate-500">
-                  No complaints yet. Submit your first report to get started.
+                <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  You have not submitted any complaints yet.
                 </div>
               ) : (
-                reporterComplaints.slice(0, 5).map((complaint) => (
+                reporterComplaints.map((complaint) => (
                   <div
                     key={complaint._id}
-                    className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <Link
@@ -380,7 +372,7 @@ export default function Dashboard() {
                         {complaint.title}
                       </Link>
                       <p className="mt-1 text-sm text-slate-500">
-                        {complaint.location?.name || complaint.location}
+                        {complaint.category?.name} • {complaint.location?.name}
                       </p>
                     </div>
                     <StatusBadge
@@ -395,16 +387,20 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* Technician */}
+      {/* ==================== TECHNICIAN ==================== */}
       {role === 'technician' && (
         <>
-          <div className="mb-6 grid gap-5 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-3">
             {technicianSummaryCards.map((card) => (
               <Card key={card.label} className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{card.label}</p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">{card.value}</div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      {card.label}
+                    </p>
+                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                      {card.value}
+                    </div>
                   </div>
                   <div className={`flex h-11 w-11 items-center justify-center rounded-2xl text-lg ${card.tint}`}>
                     {card.icon}
@@ -414,78 +410,62 @@ export default function Dashboard() {
             ))}
           </div>
 
-          <Card className="overflow-hidden p-0">
-            <div className="border-b border-slate-200 px-5 py-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h2 className="text-lg font-semibold text-slate-900">My Tasks</h2>
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search tasks"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:ml-auto"
-                />
-                <div className="inline-flex rounded-full bg-slate-100 p-1">
-                  {['open', 'resolved', 'all'].map((filter) => (
-                    <button
-                      key={filter}
-                      type="button"
-                      onClick={() => setTechnicianFilter(filter)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                        technicianFilter === filter
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {filter === 'open' ? 'Open' : filter === 'resolved' ? 'Resolved' : 'All'}
-                    </button>
-                  ))}
-                </div>
+          <Card className="mt-8 overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <h2 className="text-lg font-semibold text-slate-900">My assigned work</h2>
+              <div className="flex gap-2">
+                {['open', 'resolved', 'all'].map((filter) => (
+                  <button
+                    key={filter}
+                    onClick={() => setTechnicianFilter(filter)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      technicianFilter === filter
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {filter.charAt(0).toUpperCase() + filter.slice(1)}
+                  </button>
+                ))}
               </div>
             </div>
             <div className="divide-y divide-slate-200">
               {technicianVisibleComplaints.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-slate-500">
-                  No tasks in this view. New assigned work will appear here.
+                <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  No assigned work found.
                 </div>
               ) : (
                 technicianVisibleComplaints.map((complaint) => {
                   const action = getTechnicianAction(complaint.status);
-
                   return (
                     <div
                       key={complaint._id}
-                      className="flex flex-col gap-4 px-5 py-4 xl:flex-row xl:items-center xl:justify-between"
+                      className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="min-w-0 flex-1">
+                      <div>
                         <Link
                           to={`/complaint/${complaint._id}`}
-                          className="text-base font-semibold text-slate-900 hover:text-blue-600"
+                          className="text-sm font-semibold text-slate-900 hover:text-blue-600"
                         >
                           {complaint.title}
                         </Link>
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                          <span>{complaint.location?.name || complaint.location || 'Campus location'}</span>
-                          <span>•</span>
-                          <span>Priority score: {Number(complaint.priorityScore || 0).toFixed(2)}</span>
-                        </div>
+                        <p className="mt-1 text-sm text-slate-500">
+                          {complaint.category?.name} • Score: {Number(complaint.priorityScore || 0).toFixed(2)}
+                        </p>
                       </div>
-
-                      <div className="flex items-center justify-between gap-3 xl:justify-end">
+                      <div className="flex items-center gap-3">
                         <StatusBadge
                           label={getStatusLabel(complaint.status)}
                           type={getStatusBadgeType(complaint.status)}
                         />
-
-                        {action ? (
+                        {action && (
                           <Button
-                            type="button"
                             size="sm"
                             onClick={() => updateComplaintStatus(complaint._id, action.nextStatus)}
-                            className="min-w-[150px]"
                           >
                             {action.label}
                           </Button>
-                        ) : null}
+                        )}
                       </div>
                     </div>
                   );
@@ -496,16 +476,21 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* Supervisor / Admin */}
+      {/* ==================== SUPERVISOR / ADMIN ==================== */}
       {(role === 'supervisor' || role === 'admin') && (
         <>
-          <div className="mb-6 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {/* Summary Cards */}
+          <div className="mb-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {supervisorSummaryCards.map((card) => (
               <Card key={card.label} className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{card.label}</p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">{card.value}</div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      {card.label}
+                    </p>
+                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                      {card.value}
+                    </div>
                   </div>
                   <div className={`flex h-11 w-11 items-center justify-center rounded-2xl text-lg ${card.tint}`}>
                     {card.icon}
@@ -515,16 +500,7 @@ export default function Dashboard() {
             ))}
           </div>
 
-          <Card className="mb-8 rounded-3xl border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-5 shadow-[0_18px_40px_rgba(59,130,246,0.05)]">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">Supervisor workflow</p>
-            <h2 className="mt-2 text-lg font-semibold text-slate-900">Operational checklist</h2>
-            <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-              <li>Open pending complaints and set priority values.</li>
-              <li>Save priority assessment and mark as Reviewed.</li>
-              <li>Approve recommendation or override technician.</li>
-            </ol>
-          </Card>
-
+          {/* Complaints needing review */}
           <Card className="mb-8 overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
               <h2 className="text-lg font-semibold text-slate-900">Complaints needing priority review</h2>
@@ -569,6 +545,7 @@ export default function Dashboard() {
             </div>
           </Card>
 
+          {/* Technician Recommendations */}
           <Card className="mb-8 overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
               <h2 className="text-lg font-semibold text-slate-900">Technician recommendations</h2>
@@ -576,7 +553,7 @@ export default function Dashboard() {
             <div className="divide-y divide-slate-200">
               {recommendations.length === 0 ? (
                 <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  No recommendations yet. Once priority analysis runs, suggestions appear here.
+                  No recommendations yet.
                 </div>
               ) : (
                 recommendations.map((item) => (
@@ -589,16 +566,16 @@ export default function Dashboard() {
                       <p className="mt-1 text-sm text-slate-500">
                         Priority Score: {item.priorityScore} • {item.reason}
                       </p>
-                      <p className="mt-1 text-sm text-blue-600">Recommended: {item.recommendedTechnicianName}</p>
+                      <p className="mt-1 text-sm text-blue-600">
+                        Recommended: {item.recommendedTechnicianName}
+                      </p>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       {!item.requiresSupervisorAction && item.recommendedTechnicianId && (
                         <Button
                           type="button"
                           size="sm"
-                          variant="primary"
                           onClick={() => approveRecommendation(item)}
-                          className="min-w-[120px]"
                         >
                           Approve
                         </Button>
@@ -609,13 +586,12 @@ export default function Dashboard() {
                           const technicianId = e.target.value;
                           e.target.value = '';
                           if (!technicianId) return;
-
                           const reason = window.prompt('Reason for overriding the recommendation (required):');
                           if (reason && reason.trim()) {
                             assignComplaint(item.complaintId, technicianId, true, reason.trim());
                           }
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm transition focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
                       >
                         <option value="">Override technician</option>
                         {users.map((tech) => (
@@ -629,7 +605,7 @@ export default function Dashboard() {
                       </select>
                       <Link
                         to={`/complaint/${item.complaintId}`}
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                       >
                         Open details
                       </Link>
@@ -640,10 +616,13 @@ export default function Dashboard() {
             </div>
           </Card>
 
+          {/* Technician Availability */}
           <Card className="mb-8 overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
               <h2 className="text-lg font-semibold text-slate-900">Technician availability</h2>
-              <p className="mt-1 text-xs text-slate-500">Unavailable technicians are skipped by the recommendations.</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Unavailable technicians are skipped by the recommendations.
+              </p>
             </div>
             <div className="divide-y divide-slate-200">
               {users.length === 0 ? (
@@ -653,7 +632,9 @@ export default function Dashboard() {
                   <div key={tech._id} className="flex items-center justify-between gap-3 px-5 py-3">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">{tech.name}</p>
-                      <p className="text-xs text-slate-500">{tech.skills?.length ? tech.skills.join(', ') : 'No skills set'}</p>
+                      <p className="text-xs text-slate-500">
+                        {tech.skills?.length ? tech.skills.join(', ') : 'No skills set'}
+                      </p>
                     </div>
                     <label className="flex items-center gap-2 text-sm text-slate-700">
                       <input
@@ -669,6 +650,7 @@ export default function Dashboard() {
             </div>
           </Card>
 
+          {/* Evaluation Preview */}
           {evaluation?.priorityAware && (
             <Card className="mb-8 overflow-hidden p-0">
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -690,8 +672,12 @@ export default function Dashboard() {
                     {EVAL_ROWS.map(([label, key, format]) => (
                       <tr key={key}>
                         <td className="py-2 text-slate-600">{label}</td>
-                        <td className="font-semibold text-slate-900">{format(evaluation.priorityAware[key] || 0)}</td>
-                        <td className="font-semibold text-slate-900">{format(evaluation.fcfs?.[key] || 0)}</td>
+                        <td className="font-semibold text-slate-900">
+                          {format(evaluation.priorityAware[key] || 0)}
+                        </td>
+                        <td className="font-semibold text-slate-900">
+                          {format(evaluation.fcfs?.[key] || 0)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -700,6 +686,7 @@ export default function Dashboard() {
             </Card>
           )}
 
+          {/* All Complaints */}
           <Card className="overflow-hidden p-0">
             <div className="border-b border-slate-200 px-5 py-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -707,86 +694,66 @@ export default function Dashboard() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search title, reference, location, reporter"
-                  className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                  placeholder="Search title, reference, location..."
+                  className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                 />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                 >
                   <option value="">All statuses</option>
                   {statusOptions.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
+                    <option key={status} value={status}>{status}</option>
                   ))}
                 </select>
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                 >
                   <option value="">All categories</option>
                   {categoryNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
+                    <option key={name} value={name}>{name}</option>
                   ))}
                 </select>
               </div>
             </div>
             <div className="divide-y divide-slate-200">
-              {filteredComplaints.length === 0 && (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">No complaints match your filters.</div>
-              )}
-              {filteredComplaints.map((complaint) => (
-                <div
-                  key={complaint._id}
-                  className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
-                >
-                  <div>
-                    <Link
-                      to={`/complaint/${complaint._id}`}
-                      className="text-sm font-semibold text-slate-900 hover:text-blue-600"
-                    >
-                      {complaint.title}
-                    </Link>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {complaint.reporter?.name || 'Unknown'} • {complaint.category?.name || 'No category'} • {complaint.location?.name || complaint.location}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <StatusBadge
-                      label={getStatusLabel(complaint.status)}
-                      type={getStatusBadgeType(complaint.status)}
-                    />
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                      Score: {Number(complaint.priorityScore || 1).toFixed(2)}
-                    </span>
-                    {['Submitted', 'Reviewed', 'Scheduled', 'Assigned', 'In Progress', 'Resolved'].includes(
-                      complaint.status
-                    ) && (
-                      <select
-                        defaultValue=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            updateComplaintStatus(complaint._id, e.target.value);
-                          }
-                        }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm transition focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                      >
-                        <option value="">Next status</option>
-                        {getSupervisorNextStatuses(complaint.status).map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
+              {filteredComplaints.length === 0 ? (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  No complaints match your filters.
                 </div>
-              ))}
+              ) : (
+                filteredComplaints.map((complaint) => (
+                  <div
+                    key={complaint._id}
+                    className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
+                  >
+                    <div>
+                      <Link
+                        to={`/complaint/${complaint._id}`}
+                        className="text-sm font-semibold text-slate-900 hover:text-blue-600"
+                      >
+                        {complaint.title}
+                      </Link>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {complaint.reporter?.name || 'Unknown'} • {complaint.category?.name || 'No category'} •{' '}
+                        {complaint.location?.name || complaint.location}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge
+                        label={getStatusLabel(complaint.status)}
+                        type={getStatusBadgeType(complaint.status)}
+                      />
+                      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                        Score: {Number(complaint.priorityScore || 1).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </Card>
         </>
