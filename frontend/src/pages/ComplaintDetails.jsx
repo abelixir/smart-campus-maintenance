@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import StatusBadge from '../components/ui/StatusBadge';
 
 const API = 'http://localhost:5000/api/complaints';
-const field = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
+const field = 'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100';
 
 const WEIGHTS = [
   ['severity', 'Severity', 0.35],
@@ -100,7 +101,20 @@ export default function ComplaintDetails() {
     run(() => request('/status', json('PATCH', { status })), `Marked ${status}.`);
 
   if (!complaint) {
-    return <p className="p-8 text-sm text-slate-600">{message || 'Loading...'}</p>;
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <Card className="flex min-h-52 flex-col items-center justify-center text-center">
+          {message ? (
+            <p role="alert" className="text-sm text-red-700">{message}</p>
+          ) : (
+            <>
+              <div className="mb-4 h-9 w-9 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-700" />
+              <p className="text-sm font-medium text-slate-700">Loading complaint details</p>
+            </>
+          )}
+        </Card>
+      </div>
+    );
   }
 
   const isStaff = ['supervisor', 'admin'].includes(user.role);
@@ -114,31 +128,48 @@ export default function ComplaintDetails() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 px-4 py-10">
-      <Link to="/dashboard" className="text-sm text-blue-600">
-        ← Back
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <Link to="/dashboard" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 transition hover:text-blue-700">
+        <span aria-hidden="true">←</span> Back to dashboard
       </Link>
 
-      {/* Main Info */}
-      <Card>
-        <p className="text-sm font-semibold text-blue-600">
-          {complaint.referenceNumber} • {complaint.status}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">{complaint.title}</h1>
-        <p className="mt-3 text-sm text-slate-600">{complaint.description}</p>
-        <p className="mt-3 text-sm text-slate-500">
-          {complaint.category?.name} • {complaint.location?.name} • Reported by{' '}
-          {complaint.reporter?.name} • Technician:{' '}
-          {complaint.assignedTo?.name || 'Unassigned'}
-        </p>
+      <Card className="overflow-hidden p-0">
+        <div className="border-b border-slate-100 p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">
+              {complaint.referenceNumber}
+            </span>
+            <StatusBadge label={complaint.status} type={complaint.status === 'In Progress' ? 'InProgress' : complaint.status} />
+          </div>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{complaint.title}</h1>
+          <p className="mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-7 text-slate-600">{complaint.description}</p>
+          <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Category</p>
+              <p className="mt-1 font-medium text-slate-800">{complaint.category?.name || 'Uncategorized'}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Location</p>
+              <p className="mt-1 font-medium text-slate-800">{complaint.location?.name || 'Not specified'}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Reported by</p>
+              <p className="mt-1 font-medium text-slate-800">{complaint.reporter?.name || 'Unknown'}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Assigned technician</p>
+              <p className="mt-1 font-medium text-slate-800">{complaint.assignedTo?.name || 'Unassigned'}</p>
+            </div>
+          </div>
+        </div>
 
-        <div className="mt-4 flex flex-wrap gap-4">
+        <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
           {photos.map(
             ([label, url]) =>
               url && (
-                <a key={label} href={url} target="_blank" rel="noreferrer">
-                  <img src={url} alt={label} className="h-48 w-64 rounded-xl object-cover" />
-                  <span className="text-xs text-slate-500">{label}</span>
+                <a key={label} href={url} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                  <img src={url} alt={label} className="h-56 w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+                  <span className="block px-3.5 py-2.5 text-xs font-medium text-slate-600">{label} · Open image</span>
                 </a>
               )
           )}
@@ -146,34 +177,39 @@ export default function ComplaintDetails() {
       </Card>
 
       {message && (
-        <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-700">{message}</p>
+        <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${message.includes('failed') || message.includes('Failed') ? 'border-red-200 bg-red-50 text-red-700' : 'border-blue-100 bg-blue-50 text-blue-700'}`}>{message}</p>
       )}
 
-      {/* Priority Section */}
       <Card>
-        <h2 className="font-semibold">
-          Priority score: {complaint.priorityScore?.toFixed(2) ?? 'Not set'}
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Prioritization</p>
+            <h2 className="mt-1 text-lg font-semibold text-slate-900">Priority score</h2>
+          </div>
+          <span className="rounded-xl bg-blue-50 px-4 py-2 text-lg font-bold tabular-nums text-blue-800">
+            {complaint.priorityScore?.toFixed(2) ?? 'Not set'}
+          </span>
+        </div>
 
-        {/* Detailed calculation - only for Supervisor & Admin */}
         {isStaff && (
-          <div className="mt-3 space-y-1">
+          <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
             {WEIGHTS.map(([key, label, weight]) => (
-              <p key={key} className="text-sm text-slate-600">
-                {label}: {complaint[key]} × {weight} ={' '}
-                {(complaint[key] * weight).toFixed(2)}
-              </p>
+              <div key={key} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-sm">
+                <span className="text-slate-600">{label}</span>
+                <span className="font-medium tabular-nums text-slate-800">
+                  {complaint[key]} × {weight} = {(complaint[key] * weight).toFixed(2)}
+                </span>
+              </div>
             ))}
           </div>
         )}
 
-        {/* Edit form - only for Supervisor & Admin */}
         {isStaff && (
-          <form onSubmit={savePriority} className="mt-5 grid gap-3 sm:grid-cols-2">
+          <form onSubmit={savePriority} className="mt-5 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
             {[...WEIGHTS.slice(0, 3), ['estimatedDuration', 'Estimated minutes']].map(
               ([key, label]) => (
-                <label key={key} className="text-sm">
-                  {label}
+                <label key={key} className="space-y-2 text-sm font-medium text-slate-700">
+                  <span className="block">{label}</span>
                   <input
                     type="number"
                     min={key === 'estimatedDuration' ? 0 : 1}
@@ -203,20 +239,21 @@ export default function ComplaintDetails() {
         )}
       </Card>
 
-      {/* Work Notes */}
       <Card>
-        <h2 className="font-semibold">Work notes</h2>
+      <h2 className="text-lg font-semibold text-slate-900">Work notes</h2>
         {complaint.workNotes?.length > 0 ? (
-          complaint.workNotes.map((entry) => (
-            <p key={entry.at} className="mt-2 text-sm text-slate-600">
-              {entry.text}{' '}
-              <span className="text-xs text-slate-400">
-                — {entry.byName}, {new Date(entry.at).toLocaleString()}
-              </span>
-            </p>
-          ))
+        <div className="mt-4 space-y-3">
+          {complaint.workNotes.map((entry) => (
+            <div key={entry.at} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+              <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{entry.text}</p>
+              <p className="mt-2 text-xs text-slate-500">
+                {entry.byName} <span className="px-1 text-slate-300">·</span> {new Date(entry.at).toLocaleString()}
+              </p>
+            </div>
+          ))}
+        </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">No work notes yet.</p>
+        <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">No work notes have been added yet.</p>
         )}
 
         {canWork && (
@@ -229,7 +266,7 @@ export default function ComplaintDetails() {
               className={field}
             />
             <label className="block text-sm">
-              Completion photo
+              <span className="mb-2 block font-medium text-slate-700">Completion photo</span>
               <input
                 type="file"
                 accept="image/*"
@@ -264,20 +301,25 @@ export default function ComplaintDetails() {
         )}
       </Card>
 
-      {/* Status History */}
       <Card>
-        <h2 className="font-semibold">Status history</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Status history</h2>
         {complaint.statusHistory?.length > 0 ? (
-          complaint.statusHistory.map((entry, index) => (
-            <p key={index} className="mt-2 text-sm text-slate-600">
-              <b>{entry.status}</b>
-              {entry.note ? `: ${entry.note}` : ''} (
-              {entry.changedBy?.name || 'System'},{' '}
-              {new Date(entry.changedAt).toLocaleString()})
-            </p>
-          ))
+          <ol className="mt-4 space-y-4">
+            {complaint.statusHistory.map((entry, index) => (
+              <li key={index} className="relative flex gap-3">
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600 ring-4 ring-blue-50" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-800">{entry.status}</p>
+                  {entry.note && <p className="mt-0.5 text-sm text-slate-600">{entry.note}</p>}
+                  <p className="mt-1 text-xs text-slate-500">
+                    {entry.changedBy?.name || 'System'} <span className="px-1 text-slate-300">·</span> {new Date(entry.changedAt).toLocaleString()}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">No history yet.</p>
+          <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">No status updates have been recorded yet.</p>
         )}
       </Card>
     </div>

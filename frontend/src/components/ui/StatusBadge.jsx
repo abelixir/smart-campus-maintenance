@@ -18,7 +18,7 @@ export default function StatusBadge({ label, type = 'Pending' }) {
   const badgeStyle = statusStyles[type] || statusStyles.Pending;
 
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ${badgeStyle}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold tracking-tight ${badgeStyle}`}>
       {label || type}
     </span>
   );

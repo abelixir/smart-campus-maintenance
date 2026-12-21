@@ -1,8 +1,8 @@
 const variants = {
-  primary: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_12px_30px_rgba(37,99,235,0.25)] hover:from-blue-500 hover:to-indigo-500',
+  primary: 'bg-blue-700 text-white shadow-sm shadow-blue-900/15 hover:bg-blue-800',
   secondary: 'border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50',
   ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-  danger: 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-[0_12px_30px_rgba(220,38,38,0.2)] hover:from-red-500 hover:to-rose-500',
+  danger: 'bg-red-600 text-white shadow-sm shadow-red-900/15 hover:bg-red-700',
 };
 
 const sizes = {

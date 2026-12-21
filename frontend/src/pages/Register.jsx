@@ -51,15 +51,16 @@ export default function Register() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-2xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full rounded-[28px] border border-slate-200 bg-white/90 p-6 shadow-[0_18px_40px_rgba(15,23,42,0.06)] backdrop-blur-sm sm:p-8">
+    <div className="mx-auto flex min-h-[72vh] max-w-2xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+      <div className="w-full rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_24px_70px_rgba(15,23,42,0.09)] sm:p-9">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-[0_12px_30px_rgba(37,99,235,0.25)]">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-lg shadow-blue-900/20">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-7 w-7">
               <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 10v-2a4 4 0 0 0-3-3.87M20 3.13a4 4 0 0 1 0 7.75" />
             </svg>
           </div>
           <h1 className="text-3xl font-bold tracking-[-0.04em] text-slate-900">Create your account</h1>
+          <p className="mt-2 text-sm text-slate-500">Get started with campus maintenance requests.</p>
         </div>
 
         <form className="space-y-5" onSubmit={handleSubmit}>
@@ -111,7 +112,7 @@ export default function Register() {
           />
 
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
               {error}
             </div>
           )}

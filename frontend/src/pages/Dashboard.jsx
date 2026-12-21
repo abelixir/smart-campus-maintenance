@@ -211,10 +211,11 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Card className="p-10 text-center text-sm text-slate-600">
-          <div className="mx-auto mb-4 h-10 w-10 animate-pulse rounded-full bg-blue-100" />
-          Loading dashboard...
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <Card className="flex min-h-56 flex-col items-center justify-center p-10 text-center">
+          <div className="mb-4 h-9 w-9 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-700" />
+          <p className="text-sm font-medium text-slate-700">Loading dashboard</p>
+          <p className="mt-1 text-xs text-slate-500">Getting your latest campus updates.</p>
         </Card>
       </div>
     );
@@ -294,20 +295,20 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Header */}
-      <div className="mb-8 rounded-[30px] border border-slate-200 bg-white/80 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.04)] backdrop-blur-sm">
+      <div className="mb-7 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">
               Operations overview
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-900">Dashboard</h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em] text-slate-950">Dashboard</h1>
           </div>
           {role === 'reporter' && (
             <Link
               to="/submit-complaint"
-              className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800"
             >
               Submit new complaint
             </Link>
@@ -316,12 +317,12 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
       {actionMessage && (
-        <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+        <div role="status" className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           {actionMessage}
         </div>
       )}
@@ -331,13 +332,13 @@ export default function Dashboard() {
         <>
           <div className="grid gap-5 md:grid-cols-3">
             {reporterSummaryCards.map((card) => (
-              <Card key={card.label} className="p-5">
+              <Card key={card.label} className="p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
                       {card.label}
                     </p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                    <div className="mt-3 text-3xl font-bold tracking-[-0.05em] text-slate-950">
                       {card.value}
                     </div>
                   </div>
@@ -355,14 +356,20 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {reporterComplaints.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  You have not submitted any complaints yet.
+                <div className="px-5 py-12 text-center">
+                    <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                      </svg>
+                    </div>
+                    <p className="mt-3 text-sm font-semibold text-slate-800">No complaints yet</p>
+                    <p className="mt-1 text-sm text-slate-500">Your submitted requests will appear here.</p>
                 </div>
               ) : (
                 reporterComplaints.map((complaint) => (
                   <div
                     key={complaint._id}
-                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <Link
@@ -392,13 +399,13 @@ export default function Dashboard() {
         <>
           <div className="grid gap-5 md:grid-cols-3">
             {technicianSummaryCards.map((card) => (
-              <Card key={card.label} className="p-5">
+              <Card key={card.label} className="p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
                       {card.label}
                     </p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                    <div className="mt-3 text-3xl font-bold tracking-[-0.05em] text-slate-950">
                       {card.value}
                     </div>
                   </div>
@@ -420,8 +427,8 @@ export default function Dashboard() {
                     onClick={() => setTechnicianFilter(filter)}
                     className={`rounded-full px-3 py-1 text-xs font-medium ${
                       technicianFilter === filter
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-100 text-slate-600'
+                        ? 'bg-blue-700 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
                     {filter.charAt(0).toUpperCase() + filter.slice(1)}
@@ -431,8 +438,9 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {technicianVisibleComplaints.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  No assigned work found.
+                <div className="px-5 py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-800">No work orders found</p>
+                  <p className="mt-1 text-sm text-slate-500">Assigned tasks will appear here when available.</p>
                 </div>
               ) : (
                 technicianVisibleComplaints.map((complaint) => {
@@ -440,7 +448,7 @@ export default function Dashboard() {
                   return (
                     <div
                       key={complaint._id}
-                      className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div>
                         <Link
@@ -482,13 +490,13 @@ export default function Dashboard() {
           {/* Summary Cards */}
           <div className="mb-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {supervisorSummaryCards.map((card) => (
-              <Card key={card.label} className="p-5">
+              <Card key={card.label} className="p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
                       {card.label}
                     </p>
-                    <div className="mt-4 text-3xl font-bold tracking-[-0.06em] text-slate-900">
+                    <div className="mt-3 text-3xl font-bold tracking-[-0.05em] text-slate-950">
                       {card.value}
                     </div>
                   </div>
@@ -507,14 +515,15 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {needsReview.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  No complaints waiting for priority review.
+                <div className="px-5 py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-800">You’re all caught up</p>
+                  <p className="mt-1 text-sm text-slate-500">There are no complaints waiting for priority review.</p>
                 </div>
               ) : (
                 needsReview.map((complaint) => (
                   <div
                     key={complaint._id}
-                    className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/80 lg:flex-row lg:items-center lg:justify-between"
                   >
                     <div>
                       <Link
@@ -534,7 +543,7 @@ export default function Dashboard() {
                       />
                       <Link
                         to={`/complaint/${complaint._id}`}
-                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
                       >
                         Review priority
                       </Link>
@@ -552,22 +561,24 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {recommendations.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  No recommendations yet.
+                <div className="px-5 py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-800">No recommendations available</p>
+                  <p className="mt-1 text-sm text-slate-500">New assignment suggestions will appear here.</p>
                 </div>
               ) : (
                 recommendations.map((item) => (
                   <div
                     key={item.complaintId}
-                    className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
+                    className="flex flex-col gap-4 px-5 py-5 transition-colors hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900">{item.complaintTitle}</p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Priority Score: {item.priorityScore} • {item.reason}
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        Priority score <span className="text-slate-700">{item.priorityScore}</span>
                       </p>
-                      <p className="mt-1 text-sm text-blue-600">
-                        Recommended: {item.recommendedTechnicianName}
+                      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{item.reason}</p>
+                      <p className="mt-2 text-sm font-medium text-blue-700">
+                        Recommended technician: {item.recommendedTechnicianName || 'Not available'}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -591,7 +602,7 @@ export default function Dashboard() {
                             assignComplaint(item.complaintId, technicianId, true, reason.trim());
                           }
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                        className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                       >
                         <option value="">Override technician</option>
                         {users.map((tech) => (
@@ -605,7 +616,7 @@ export default function Dashboard() {
                       </select>
                       <Link
                         to={`/complaint/${item.complaintId}`}
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
                       >
                         Open details
                       </Link>
@@ -626,17 +637,17 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {users.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">No technicians yet.</div>
+                <div className="px-5 py-12 text-center text-sm text-slate-500">No technicians available yet.</div>
               ) : (
                 users.map((tech) => (
-                  <div key={tech._id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div key={tech._id} className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/80">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">{tech.name}</p>
                       <p className="text-xs text-slate-500">
                         {tech.skills?.length ? tech.skills.join(', ') : 'No skills set'}
                       </p>
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                       <input
                         type="checkbox"
                         checked={tech.isAvailable !== false}
@@ -695,12 +706,12 @@ export default function Dashboard() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search title, reference, location..."
-                  className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                  className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                 />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                 >
                   <option value="">All statuses</option>
                   {statusOptions.map((status) => (
@@ -710,7 +721,7 @@ export default function Dashboard() {
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                 >
                   <option value="">All categories</option>
                   {categoryNames.map((name) => (
@@ -721,14 +732,15 @@ export default function Dashboard() {
             </div>
             <div className="divide-y divide-slate-200">
               {filteredComplaints.length === 0 ? (
-                <div className="px-5 py-8 text-center text-sm text-slate-500">
-                  No complaints match your filters.
+                <div className="px-5 py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-800">No matching complaints</p>
+                  <p className="mt-1 text-sm text-slate-500">Try changing or clearing your filters.</p>
                 </div>
               ) : (
                 filteredComplaints.map((complaint) => (
                   <div
                     key={complaint._id}
-                    className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/80 lg:flex-row lg:items-center lg:justify-between"
                   >
                     <div>
                       <Link
