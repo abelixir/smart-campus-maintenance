@@ -39,3 +39,4 @@ uploads/
 # Misc
 coverage/
 .nyc_output/
+.env*
