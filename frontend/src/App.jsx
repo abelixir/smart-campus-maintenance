@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Footer from './components/layout/Footer';
 import Sidebar from './components/layout/Sidebar';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import API_BASE_URL from './config.js';
 import Admin from './pages/Admin';
 import ComplaintDetails from './pages/ComplaintDetails';
 import Dashboard from './pages/Dashboard';
@@ -29,7 +30,7 @@ function AppShell() {
     if (!isAuthenticated) return undefined;
 
     const load = () =>
-      fetch('http://localhost:5000/api/notifications', { headers: { Authorization: `Bearer ${token}` } })
+      fetch(`${API_BASE_URL}/api/notifications`, { headers: { Authorization: `Bearer ${token}` } })
         .then((response) => response.json())
         .then((data) => setUnread(data.unread || 0))
         .catch(() => {});

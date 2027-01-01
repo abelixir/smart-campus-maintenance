@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Card from '../components/ui/Card';
 import { useAuth } from '../context/AuthContext';
+import API_BASE_URL from '../config.js';
 
 const formatNumber = (value, suffix = '') => {
   const parsed = Number(value);
@@ -50,7 +51,7 @@ export default function Evaluation() {
       setError('');
 
       try {
-        const response = await fetch('http://localhost:5000/api/complaints/evaluation', {
+        const response = await fetch(`${API_BASE_URL}/api/complaints/evaluation`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

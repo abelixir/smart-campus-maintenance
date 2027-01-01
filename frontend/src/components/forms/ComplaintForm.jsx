@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import API_BASE_URL from '../../config.js';
 
 const DEFAULT_CATEGORIES = ['Electrical', 'Plumbing', 'HVAC', 'Security', 'Cleaning', 'Furniture'];
 const fieldClass =
@@ -19,7 +20,7 @@ export default function ComplaintForm() {
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   useEffect(() => {
-    fetch('http://localhost:5000/api/complaints/options', { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${API_BASE_URL}/api/complaints/options`, { headers: { Authorization: `Bearer ${token}` } })
       .then((response) => response.json())
       .then((data) => {
         const categories = data.categories?.length ? data.categories : DEFAULT_CATEGORIES;
@@ -68,7 +69,7 @@ export default function ComplaintForm() {
       Object.entries(formData).forEach(([key, value]) => body.append(key, value));
       if (imageFile) body.append('image', imageFile);
 
-      const response = await fetch('http://localhost:5000/api/complaints', {
+      const response = await fetch(`${API_BASE_URL}/api/complaints`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body,

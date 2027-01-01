@@ -4,8 +4,9 @@ import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
+import API_BASE_URL from '../config.js';
 
-const API = 'http://localhost:5000/api/complaints';
+const API = `${API_BASE_URL}/api/complaints`;
 const field = 'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100';
 
 const WEIGHTS = [

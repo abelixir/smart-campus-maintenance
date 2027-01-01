@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
+import API_BASE_URL from '../config.js';
 
 const statusOptions = [
   'Submitted',
@@ -62,7 +63,7 @@ export default function Dashboard() {
 
   const fetchComplaints = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/complaints', {
+      const response = await fetch(`${API_BASE_URL}/api/complaints`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
@@ -76,7 +77,7 @@ export default function Dashboard() {
   const fetchUsers = async () => {
     if (!['supervisor', 'admin'].includes(role)) return;
     try {
-      const response = await fetch('http://localhost:5000/api/admin/users', {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
@@ -91,7 +92,7 @@ export default function Dashboard() {
   const fetchRecommendations = async () => {
     if (!['supervisor', 'admin'].includes(role)) return;
     try {
-      const response = await fetch('http://localhost:5000/api/complaints/recommendations', {
+      const response = await fetch(`${API_BASE_URL}/api/complaints/recommendations`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
@@ -105,7 +106,7 @@ export default function Dashboard() {
   const fetchEvaluation = async () => {
     if (!['supervisor', 'admin'].includes(role)) return;
     try {
-      const response = await fetch('http://localhost:5000/api/complaints/evaluation', {
+      const response = await fetch(`${API_BASE_URL}/api/complaints/evaluation`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
@@ -133,7 +134,7 @@ export default function Dashboard() {
 
   const updateComplaintStatus = async (complaintId, newStatus) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/complaints/${complaintId}/status`, {
+      const response = await fetch(`${API_BASE_URL}/api/complaints/${complaintId}/status`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -152,7 +153,7 @@ export default function Dashboard() {
 
   const assignComplaint = async (complaintId, technicianId, isOverride = false, reason = '') => {
     try {
-      const response = await fetch(`http://localhost:5000/api/complaints/${complaintId}/assign`, {
+      const response = await fetch(`${API_BASE_URL}/api/complaints/${complaintId}/assign`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -183,7 +184,7 @@ export default function Dashboard() {
 
   const toggleAvailability = async (technicianId, isAvailable) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/admin/setup/technicians/${technicianId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/admin/setup/technicians/${technicianId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

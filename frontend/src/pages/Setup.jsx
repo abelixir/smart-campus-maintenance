@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import API_BASE_URL from '../config.js';
 
-const API = 'http://localhost:5000/api/admin/setup';
+const API = `${API_BASE_URL}/api/admin/setup`;
 const field = 'flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
 
 export default function Setup() {

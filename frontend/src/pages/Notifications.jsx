@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
+import API_BASE_URL from '../config.js';
 
-const API = 'http://localhost:5000/api/notifications';
+const API = `${API_BASE_URL}/api/notifications`;
 
 export default function Notifications() {
   const { token } = useAuth();

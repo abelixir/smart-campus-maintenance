@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import API_BASE_URL from '../config.js';
 
 const AuthContext = createContext(null);
-const API_URL = 'http://localhost:5000/api/auth';
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('campuscare_token') || '');
@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   const login = async (credentials) => {
-    const response = await fetch(`${API_URL}/login`, {
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -48,7 +48,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (userData) => {
-    const response = await fetch(`${API_URL}/register`, {
+    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
+import API_BASE_URL from '../config.js';
 
 const STATUSES = ['Submitted', 'Reviewed', 'Scheduled', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'Rejected'];
 const CATEGORIES = ['Electrical', 'Plumbing', 'HVAC', 'Security', 'Cleaning', 'Furniture', 'Other'];
@@ -21,7 +22,7 @@ export default function MyComplaints() {
   const [category, setCategory] = useState('');
 
   useEffect(() => {
-    fetch('http://localhost:5000/api/complaints/my', {
+    fetch(`${API_BASE_URL}/api/complaints/my`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (response) => {

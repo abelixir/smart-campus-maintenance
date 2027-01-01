@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import API_BASE_URL from '../config.js';
 
 const roleOptions = ['technician', 'supervisor', 'admin'];
 const technicianSkillOptions = ['Electrical', 'Plumbing', 'HVAC', 'Cleaning', 'Furniture', 'Security', 'Other'];
@@ -32,17 +33,17 @@ export default function Admin() {
 
     try {
       const [statsResponse, usersResponse, complaintsResponse] = await Promise.all([
-        fetch('http://localhost:5000/api/admin/dashboard', {
+        fetch(`${API_BASE_URL}/api/admin/dashboard`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }),
-        fetch('http://localhost:5000/api/admin/users', {
+        fetch(`${API_BASE_URL}/api/admin/users`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }),
-        fetch('http://localhost:5000/api/complaints', {
+        fetch(`${API_BASE_URL}/api/complaints`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -109,7 +110,7 @@ export default function Admin() {
         currentWorkload: form.role === 'technician' ? Number(form.currentWorkload || 0) : 0,
       };
 
-      const response = await fetch('http://localhost:5000/api/admin/users', {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -143,7 +144,7 @@ export default function Admin() {
 
   const handleRoleChange = async (userId, nextRole) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/admin/users/${userId}/role`, {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/role`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -172,7 +173,7 @@ export default function Admin() {
     }
 
     try {
-      const response = await fetch(`http://localhost:5000/api/admin/users/${userId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,
